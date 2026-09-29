@@ -30,6 +30,7 @@ Rules:
 
 ---
 
+
 ## 2026-09-25 — single-suite nixtest scoping recipe to collapse repeated full-suite runs while iterating one test
 
 - **Idea**: a `just nixtest <suite-regex>` recipe (in `justfile`) — or at minimum a documented one-liner in `modules/flake-parts/nixtest.nix` — that runs `nix run .#nixtests-run -- -s '<everything-else-regex>'` so an agent iterating one suite (e.g. `fork-tests`) doesn't re-run the whole 6-suite/14-test runner. nixtest only ships `-s/--skip` (verified `nix run .#nixtests-run -- --help`; no positive filter), so the recipe must invert the regex; a suite filter would be: `-s 'core|model-fallback|select|slices'` to run only fork+vendor suites.
@@ -346,3 +347,18 @@ Rules:
 - **Idea**: `tools/colibri-run.sh --model <dir> [--ctx N] [--gpu none|vulkan|cuda] [--cap N] [--measure|--stop]` that (a) refuses to start when any `coli serve`/engine is already alive, or stops it first, (b) records the launcher PID and kills the **launcher and its engine children** on stop, then verifies `/sys/class/drm/card*/device/mem_info_vram_used` is back to baseline, (c) waits for `/health`, (d) on `--measure` runs one fixed 120-token decode plus one 4k-token first pass and prints tok/s together with the `[VK] tier … budget`, `cache=N/layer` and `host pool` lines that decide whether the numbers are meaningful. That replaces the hand-run `nohup coli serve … &` → `sleep 55` → `curl /health` → `curl /v1/chat/completions` → python `tok/s` loop, and bakes in the stop rule this session learned the hard way (see the GOTCHAS entry on orphaned engines).
 - **Evidence** (this session `ses_dae6bf2e8ffeEa5ZwEqNJ8BpOD` via `opencode.db`: cost $0.00 / 190,349 in / 28,206 out / 36,503 reasoning / 15,304,320 cache-read; **141 tool calls = shell 115, read 11, edit 10, execute 2, write 1, webfetch 1, question 1**): **27** `coli serve` starts, **20** kill/stop attempts and **20** measurement one-liners (`usage` / `tok/s` parsing). Four measurement rounds were invalid — 0.5, 3.8 and 7.6 tok/s readings were all produced with orphaned engines holding 7 GB of VRAM and ~12 GB of RAM — and two kill attempts terminated the calling shell via `pkill -f`. A correct single-owner runner would have made each round one call and impossible to mis-read.
 - **NOT built this session** (proposal-only). Distinct from the 2026-10-27 `local-llm-fit` proposal: that one is Ollama-specific and answers "does this model fit in VRAM / call tools natively"; this one is about *owning a colibrì process tree and producing a trustworthy measurement*, which is the failure mode that consumed most of this session.
+---
+
+## 2026-09-29 — put `poppler-utils`/`unzip`/`python3`/`ripgrep`/`fd` on the user profile so agent shells stop hunting store paths
+
+- **Idea**: add those five to an always-on `home.packages` block (not a gated one like `my.programs.goals`), so a bare agent shell can call `pdftotext`/`unzip`/`python3`/`rg`/`fd` directly instead of every session re-deriving a toolchain. The 2026-09-22 entry above only mentioned `home.packages` in passing; this proposes it on its own, with numbers.
+- **Evidence** (this session, `ses_f134aca90ffeVPtphu4gj837qE`, counted from `opencode.db` `part` rows where `type='tool'`): 156 `bash` calls / 233 tool calls total (cost $0, 651K input / 51K output / 74K reasoning tokens). Toolchain-only cluster: **15** calls hand-assembling `PT=/nix/store/…-poppler-utils…/bin/pdftotext`, **20** `nix develop -c …` bootstraps whose only purpose was getting `just`+tools onto PATH, **10** `command -v` probes — ≈45 calls (29% of bash) that exist solely because `/etc/profiles/per-user/seanc/bin` (58 entries) has none of them while `sqlite3 perl just direnv jq` are present. Root cause of the stale "always on PATH" belief: `python3` only reaches `home.packages` through `modules/home/goals/config.nix:9` behind `mkIf cfg.enable`, so it vanishes when goals is off.
+- **NOT built this session** (proposal-only — a `home.packages` edit is config, and the session's self-improve allow-list excludes it). Payoff once applied: `pdftotext -f N -l N` and `unzip` become one direct call, the store-path hunt disappears, `nix develop -c` drops to a rare fallback, and `tools/vault`'s `nix run .#vault` self-re-exec becomes a safety net instead of the load-bearing path (GOTCHAS.md:13).
+
+---
+
+## 2026-09-29 — `warn-dirty = false` in `nix.settings` to delete the per-call "Git tree is dirty" filters
+
+- **Idea**: one line in the existing `settings` block at `modules/nixos/nix.nix:39` — `warn-dirty = false;` (freeform `nix.settings` writes it straight into `/etc/nix/nix.conf`) — so flake commands stop emitting `warning: Git tree is dirty` and the agent stops appending `grep -v "warning: Git…"` to every `nix build`/`nix develop`/`nix flake check` just to keep the output parseable.
+- **Evidence** (same session/DB): **19** of the 156 bash calls contain `grep -v "warning: Git…"`, **6** more filter `will be built`/`copying path` noise; `nix config show warn-dirty` → `true` on nix 2.34.8 (run this session) and `/etc/nix/nix.conf` carries no `warn-dirty` line. Trade-off: the dirty-tree warning is a real reproducibility signal for release builds — if that matters, scope it to the agent environment (`NIX_CONFIG='warn-dirty=false'`) instead of the system-wide option.
+- **NOT built this session** (proposal-only).
