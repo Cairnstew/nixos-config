@@ -176,3 +176,33 @@ If everything is clean, confirm the sync succeeded. If there are uncommitted cha
 - Resolution pattern that worked: both sides had inserted at the same anchor, so
   keep the local host-specific block and the incoming master block, and drop only
   the stash's stale duplicate of the section header upstream had rewritten.
+
+### 2026-11-12 — rebase conflicts in append-at-end logs, and "keep the local version" fails when master rewrote the syntax
+- Lesson: `pull --rebase` (step 3) conflicted 3× on this run — `GOTCHAS.md`
+  twice (`345bf76c`, `87d08fc9`) and `EFFICIENCY-PROPOSALS.md` once
+  (`12e40701`) — because every self-improve commit appends at the end of the file
+  while `origin/master` had appended newer entries to the same file. Git's
+  conflict window put ~500 lines of upstream entries on the HEAD side against an
+  11-14-line local addition in the other, so neither "prefer the incoming master
+  version" nor "keep the local version" (line 81) is a usable rule. Working
+  pattern: keep the whole HEAD side, then re-append the local block after it with
+  its own `---` separator. When both sides end at a shared closer line
+  (`EFFICIENCY-PROPOSALS.md:267` `- **NOT built this session** (proposal-only).`),
+  duplicate it so each entry keeps one — that is still a pure insertion.
+- Lesson: line 81's "keep the local version for host-specific config" is wrong
+  when master rewrote the file's language. This run's stash held hyprlang
+  `bind = SHIFT, Print, exec, …` for `modules/nixos/hyprland/core/config.nix`,
+  which master had migrated to the Hyprland 0.57 Lua API; keeping them verbatim
+  would have emitted invalid Lua. Port the intent instead — after the `luaStr`
+  helper (`modules/nixos/hyprland/core/config.nix:13`), the binds at
+  `modules/nixos/hyprland/core/config.nix:220` now use `hl.bind("SHIFT + Print",
+  …)` / `hl.bind("Print", …)` against `cfg.screenshot.directory`. Verify rather
+  than assume: `nix eval --raw .#nixosConfigurations.<host>.config --apply 'c:
+  c.environment.etc."xdg/hypr/hyprland.lua".text' > /tmp/gen.lua` then
+  `Hyprland --verify-config --config /tmp/gen.lua` → `config ok`. A plain
+  `.#…config.environment.etc."xdg/hypr/hyprland.lua"` path fails because the
+  attribute name contains a slash; `--apply` is required.
+- Lesson: step 6's `git show -s --format="%h %s" master origin/master`
+  (line 142) prints a single header when both refs resolve to the same commit,
+  which reads like one ref failed to resolve. Confirm each separately with
+  `git show -s --format='%h %s' master` and `… origin/master`.
