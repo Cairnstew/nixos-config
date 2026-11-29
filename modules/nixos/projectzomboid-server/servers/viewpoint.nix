@@ -129,6 +129,18 @@ in
       nice = 5;
     };
 
+    # The module's 90s stop timeout is not enough for this world. On
+    # 2026-11-29 04:43 the idle-stop path sent `quit`, the JVM finished both
+    # SaveAll passes (3.2s each) and then never exited, so systemd escalated to
+    # SIGKILL and recorded `Result=timeout` (status 9/KILL). That is a mod's
+    # non-daemon thread holding shutdown, not a slow save, and the kill lands on
+    # a 500-mod world that has just been written — the one place a forced kill
+    # can cost the save. Five minutes is ample; a clean `quit` exits in seconds,
+    # so the longer limit only matters when something is genuinely stuck.
+    extraServiceConfig = {
+      TimeoutStopSec = "300s";
+    };
+
     defaultPort = 16261; # UDP, game
     udpPort = 16262; # UDP, direct connection — PZ binds two per instance
     # 27017, not 27015 (Minecraft's default RCON) or 27016 (the `knox` server).
