@@ -101,19 +101,30 @@ in
       args = "policy=allow-all,frontend=console,verbosity=1";
     };
 
-    # Heap for 438 Workshop items, including the Viewpoint asset pack. The
-    # in-game Host ran this same pack at 5G with ~2.3G of the heap committed,
-    # so 6G leaves headroom for 16 players. Must stay BELOW hardware.memoryMax
-    # or the JVM is killed before it fills the heap.
-    jvmOpts = "-Xmx6G -Xms3G -XX:+UseZGC -XX:-CreateCoredumpOnCrash";
+    # Heap for 496 mods, including the Viewpoint asset pack and ~90 map mods.
+    # The in-game Host ran this pack at 5G with ~2.3G of the heap committed, so
+    # 6G was chosen; measurement on 2026-11-29 showed that is not enough on a
+    # loaded dedicated server: the cgroup peaked at 7.91G against
+    # `MemoryHigh=8G` with a 5.4G RSS live set, i.e. the heap was full, ZGC had
+    # no room, and the kernel was reclaiming under the JVM (the ALIFE hitches
+    # and the ~2 minute world loads). 7G/4G gives the collector headroom while
+    # keeping the peak under `memoryHigh`. Must stay BELOW hardware.memoryMax or
+    # the JVM is killed before it fills the heap.
+    jvmOpts = "-Xmx7G -Xms4G -XX:+UseZGC -XX:-CreateCoredumpOnCrash";
 
-    # Tuned for the dedicated `server` host (13 GiB total, no game client).
+    # Tuned for the dedicated `server` host (13.5 GiB total, no game client).
     # memoryHigh throttles with reclaim pressure before memoryMax is a hard
-    # wall. If the box gets tight, stop docker-ollama for the session rather
-    # than shrinking the heap below 5G.
+    # wall; it is 9.5G rather than 8G because the measured peak (7.91G) sat on
+    # the old high watermark and every crossing costs a reclaim stall in the
+    # JVM. memoryMax is 11G so the room left for journald, grafana, prometheus,
+    # caddy, squid and an idle ollama (~2G together) still has ~0.5G of slack,
+    # with the 6.8G zram device as the cushion. Do not grow the heap past 7G on
+    # this box: 8G + native memory lands on memoryMax and systemd-oomd kills the
+    # session. If the box gets tight, stop docker-ollama for the session rather
+    # than shrinking the heap below 6G.
     hardware = {
-      memoryHigh = "8G";
-      memoryMax = "10G";
+      memoryHigh = "9.5G";
+      memoryMax = "11G";
       memorySwapMax = "2G";
       nice = 5;
     };
