@@ -1161,11 +1161,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795976027,
-        "narHash": "sha256-m+vb08AZmCXHiDf7xG7FAk2WWC2bhouy4FZ/rwTuMxs=",
+        "lastModified": 1796022405,
+        "narHash": "sha256-PQ7km35xMQztWnM0OopgrI2yWXyRCje3tFIH/ax4Q+k=",
         "owner": "Cairnstew",
         "repo": "nixos-projectzomboid-servers",
-        "rev": "b42b2849b3f0660e9475a929d8763f6faaf15ed1",
+        "rev": "416aa24c4762848d14382a3e8bd24f1f3e6ed21c",
         "type": "github"
       },
       "original": {
