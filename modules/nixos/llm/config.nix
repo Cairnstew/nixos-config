@@ -119,18 +119,20 @@ let
   # had to be kept equal by hand — GOTCHAS.md:1694) is gone.
   stModels = filterAttrs (_: m: m.sillyTavern != null) registryOllama;
 
-  sillyTavernCatalog = optionalAttrs (config ? services && config.services ? sillytavern-nixos) (
-    mapAttrs'
-      (name: m: nameValuePair m.sillyTavern.key {
-        contextSize = m.numCtx;
-        connection = {
-          url = "http://127.0.0.1:${toString ollamaPort}/v1";
-          model = servedId m;
-        };
-        inherit (m.sillyTavern) presets;
-      })
-      stModels
-  );
+  # The option exists on every host because common.nix imports the SillyTavern
+  # wrapper unconditionally (its default.nix imports the upstream module), so
+  # this is assigned unconditionally — a `config ? services` guard here would
+  # force `config` while the module fixpoint is still being built.
+  sillyTavernCatalog = mapAttrs'
+    (name: m: nameValuePair m.sillyTavern.key {
+      contextSize = m.numCtx;
+      connection = {
+        url = "http://127.0.0.1:${toString ollamaPort}/v1";
+        model = servedId m;
+      };
+      inherit (m.sillyTavern) presets;
+    })
+    stModels;
 
   colibriGateway = mapAttrs'
     (name: m: nameValuePair m.id {
