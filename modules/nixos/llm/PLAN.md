@@ -139,6 +139,13 @@ matching bind mount, Modelfile parameter set, unit names (`docker-ollama`,
 Vulkan loader (`backend_vulkan.c` dlopens it). Then relax the `gpu = "cpu"`
 assertion. Verify on the 6600 (Vulkan) and the 3060 (CUDA).
 
+Sizing caveat for `server` (from the host probe recorded in `GOTCHAS.md`): it
+has **15 GiB RAM**, its `/mnt/data` is a **spinning disk**, and `127.0.0.1:8000`
+is SillyTavern. So on server the CUDA path is for *VRAM-resident small* models
+(a few GB on the 12 GB 3060), not for the 80–500 GB disk-streaming families —
+those are desktop/NVMe territory, and the gateway port must stay off 8000.
+
+
 ### Phase 4 — consumers adapter
 
 `adapters/consumers.nix`: `modelLayers.catalog` (derive `contextSize`, preset
