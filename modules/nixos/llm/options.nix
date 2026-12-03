@@ -192,5 +192,56 @@ in
       default = { };
       description = "colibrì models served through the gateway.";
     };
+
+    models.ollama = mkOption {
+      type = types.attrsOf (types.submoduleWith {
+        modules = [
+          # Same field set as `my.services.ollama.models`, shared so a model
+          # moved between the two cannot drift in shape.
+          (import ../ollama/model-options.nix { inherit lib; })
+          ({ name, ... }: {
+            config.name = lib.mkDefault name;
+            options = {
+              tag = mkOption {
+                type = types.str;
+                default = name;
+                description = ''
+                  Ollama tag/id. For a registry pull this is the raw
+                  `hf.co/...:QUANT` tag; consumers must use the slash- and
+                  colon-normalised safeName (see `servedId` in config.nix).
+                '';
+              };
+              hosts = mkOption {
+                type = types.listOf types.str;
+                default = [ ];
+                example = [ "server" ];
+                description = ''
+                  Hosts that serve this model. Placement lives in the
+                  declaration: an empty list means it is declared but served
+                  nowhere.
+                '';
+              };
+            };
+          })
+        ];
+      });
+      default = { };
+      description = ''
+        Ollama models in one place. Emitted into `my.services.ollama.models`
+        for every host listed in `hosts`, and into the gateway as proxy
+        entries. Legacy `my.services.ollama.models` entries still work;
+        declaring the same tag in both is an assertion error.
+      '';
+    };
+
+    # Derived, read-only: what the backend modules consume for THIS host.
+    # `internal` keeps it out of the docs; consumers (and tests) read it
+    # instead of re-deriving the host filter.
+    hostModels.ollama = mkOption {
+      type = types.attrsOf (types.submodule (import ../ollama/model-options.nix { inherit lib; }));
+      readOnly = true;
+      internal = true;
+      description = "Computed: registry Ollama models placed on this host.";
+    };
   };
 }

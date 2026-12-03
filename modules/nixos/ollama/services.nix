@@ -48,7 +48,7 @@ in
       };
     };
 
-    systemd.services."ollama-pull-models" = lib.mkIf (cfg.models != { }) {
+    systemd.services."ollama-pull-models" = lib.mkIf (cfg.allModels != { }) {
       description = "Pull and configure Ollama models";
       after = [ "${cfg.backend}-ollama.service" ];
       requires = [ "${cfg.backend}-ollama.service" ];
@@ -70,7 +70,7 @@ in
               else
                 echo "[model probe] WARN: ${tag} not yet listed in /api/tags" >&2
               fi
-            '') cfg.models)}
+            '') cfg.allModels)}
           ''}";
       };
 
@@ -155,7 +155,7 @@ in
                 echo "Model '${safeName}' created."
               ''
             )
-            cfg.models);
+            cfg.allModels);
         in
         waitCmd + "\n" + modelCmds;
     };
@@ -163,7 +163,7 @@ in
     systemd.services."ollama-mcp-server" = lib.mkIf cfg.mcp.enable {
       description = "Ollama MCP server (supergateway → ollama-mcp-server) for Cline";
       after = [ "${cfg.backend}-ollama.service" ]
-        ++ lib.optional (cfg.models != { }) "ollama-pull-models.service";
+        ++ lib.optional (cfg.allModels != { }) "ollama-pull-models.service";
       requires = [ "${cfg.backend}-ollama.service" ];
       wantedBy = [ "multi-user.target" ];
       path = [ pkgs.nodejs_22 pkgs.curl ];
@@ -218,7 +218,7 @@ in
     systemd.services."ollama-smoke-test" = lib.mkIf cfg.tests.enable {
       description = "Ollama smoke test (on-demand)";
       after = [ "${cfg.backend}-ollama.service" ]
-        ++ lib.optional (cfg.models != { }) "ollama-pull-models.service"
+        ++ lib.optional (cfg.allModels != { }) "ollama-pull-models.service"
         ++ lib.optional cfg.mcp.enable "ollama-mcp-server.service";
       requires = [ "${cfg.backend}-ollama.service" ];
       serviceConfig.Type = "oneshot";
@@ -228,9 +228,9 @@ in
             if cfg.tests.generateModel != "" then cfg.tests.generateModel
             else
               let
-                oc = lib.filter (t: cfg.models.${t}.opencode_default) (lib.attrNames cfg.models);
-                ai = lib.filter (t: cfg.models.${t}.aider_default) (lib.attrNames cfg.models);
-                all = lib.attrNames cfg.models;
+                oc = lib.filter (t: cfg.allModels.${t}.opencode_default) (lib.attrNames cfg.allModels);
+                ai = lib.filter (t: cfg.allModels.${t}.aider_default) (lib.attrNames cfg.allModels);
+                all = lib.attrNames cfg.allModels;
               in
               if oc != [ ] then lib.head oc
               else if ai != [ ] then lib.head ai
@@ -266,14 +266,14 @@ in
             fi
           '';
 
-          modelListChecks = lib.optionalString (cfg.models != { }) ''
+          modelListChecks = lib.optionalString (cfg.allModels != { }) ''
             ${lib.concatStringsSep "\n" (lib.mapAttrsToList (tag: _: ''
               if echo "$tags" | ${pkgs.gnugrep}/bin/grep -q ${lib.escapeShellArg tag}; then
                 echo "  PASS model listed: ${tag}"
               else
                 echo "  WARN model not yet listed: ${tag}" >&2
               fi
-            '') cfg.models)}
+            '') cfg.allModels)}
           '';
         in
         ''

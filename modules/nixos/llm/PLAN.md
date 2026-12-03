@@ -116,21 +116,25 @@ my-llm-colibri-lfm3-vl-2b`; `curl /v1/models`; a chat completion; `POST
   `/running` was empty afterwards.
 
 
-### Phase 2 — registry skeleton (no behaviour change)
+### Phase 2 — registry skeleton (DONE for Ollama)
 
-`types.nix` + `catalog.nix` (all existing models, commented-out consumers),
-`my.llm.sources`, `hosts` filtering, and the `defaults` resolver. Ships with
-zero emitted config; `nixos-rebuild dry-activate` on server must produce
-byte-identical output.
+`my.llm.models.ollama` + the derived `my.llm.hostModels.ollama` option, the
+shared per-model field set (`modules/nixos/ollama/model-options.nix`, extracted
+so the legacy and registry surfaces cannot drift), and the 8 models moved into
+`modules/nixos/llm/catalog.nix` with `hosts = [ "server" ]`.
 
-### Phase 3 — Ollama adapter
+Proven lossless on `server`: `my.services.ollama.allModels` and the generated
+`ollama-pull-models` script are **byte-identical** to the pre-migration output.
+`colibri` models still use `enable` rather than `hosts` — they join this shape
+when a second host serves one.
 
-Emit `my.services.ollama.models` from `my.llm.models.ollama.*`; legacy entries
-accepted with a collision assertion. Delete the server's 8-entry block. Keep
-pillars: `safeName` transform, `ggufPath` = container-visible path with the
-matching bind mount, Modelfile parameter set, unit names (`docker-ollama`,
-`ollama-pull-models`, `ollama-unload` — referenced by hardening quotas at
-`hardening/options.nix:257-261` and `server/default.nix:586`).
+### Phase 3 — Ollama adapter (DONE)
+
+`modules/nixos/ollama/services.nix` reads `cfg.allModels` (= legacy `models`
+merged with `my.llm.hostModels.ollama`); the same tag in both surfaces is an
+assertion error, not a silent merge. The gateway emits proxy-only entries
+(`proxy`, `useModelName`, `ttl = 0`) so Ollama keeps owning load/keep_alive,
+keyed by the same `safeName` consumers already send. Enabled on `server`.
 
 ### Phase 3b — colibrì GPU builds
 

@@ -72,6 +72,55 @@ let
 
   enabledModels = filterAttrs (_: m: m.enable) cfg.models.colibri;
 
+  # ── Ollama registry ──────────────────────────────────────────────────────
+  # Placement lives in the declaration (`hosts`), so a model is served here iff
+  # this host is listed. Everything else is emitted unchanged.
+  hostName = config.networking.hostName;
+  ollamaPort = config.my.services.ollama.port;
+  registryOllama = filterAttrs (_: m: lib.elem hostName m.hosts) cfg.models.ollama;
+
+  # Ollama's own normalisation (`services.nix` applies the same to the pull
+  # tag). Consumers and the gateway both address the model by this id.
+  servedId = m: builtins.replaceStrings [ ":" "/" ] [ "-" "-" ] m.tag;
+
+  # Ollama models are proxy-only entries: Ollama owns loading and keep_alive,
+  # so the gateway must not try to start or unload them (ttl = 0).
+  ollamaGateway = optionalAttrs config.my.services.ollama.enable (
+    mapAttrs'
+      (name: m: nameValuePair (servedId m) {
+        name = m.name;
+        proxy = "http://127.0.0.1:${toString ollamaPort}";
+        useModelName = servedId m;
+        ttl = 0;
+        capabilities =
+          {
+            "in" = [ "text" ];
+            out = [ "text" ];
+            tools = m.tools;
+          }
+          // optionalAttrs (m.numCtx != null) { context = m.numCtx; };
+      })
+      registryOllama
+  );
+
+  colibriGateway = mapAttrs'
+    (name: m: nameValuePair m.id {
+      name = m.id;
+      cmd = serveCmd name m;
+      checkEndpoint = "/health";
+      ttl = if m.ttl != null then m.ttl else cfg.gateway.defaultTtl;
+      capabilities =
+        {
+          "in" = m.capabilities.input;
+          out = m.capabilities.output;
+          tools = m.capabilities.tools;
+        }
+        // optionalAttrs (m.capabilities.context != null) {
+          context = m.capabilities.context;
+        };
+    })
+    enabledModels;
+
   # ${name}/        downloaded GGUF files (resumable, revision-pinned)
   # ${name}/model/  the directory `coli import` writes
   downloadDir = name: "${cfg.colibri.weightsDir}/colibri/${name}";
@@ -131,70 +180,65 @@ let
   '';
 in
 {
-  config = mkIf (cfg.gateway.enable || cfg.colibri.enable) {
-    assertions = [ ];
+  config = lib.mkMerge [
+    {
+      # Registry → Ollama consumer surface. Emitted regardless of the gateway:
+      # `my.services.ollama` merges this into its own model set (legacy entries
+      # keep working; a duplicate tag is an assertion error there).
+      my.llm.hostModels.ollama = mapAttrs'
+        (name: m: nameValuePair m.tag (removeAttrs m [ "tag" "hosts" ]))
+        registryOllama;
+    }
 
-    systemd.tmpfiles.rules = optional cfg.colibri.enable
-      "d ${cfg.colibri.weightsDir} 0755 root root -";
+    (mkIf (cfg.gateway.enable || cfg.colibri.enable) {
+      assertions = [ ];
 
-    # One oneshot per enabled model: download (resumable) + import.
-    systemd.services = lib.mkMerge (
-      map
-        (name:
-          let
-            m = enabledModels.${name};
-          in
-          {
-            "my-llm-colibri-${name}" = {
-              description = "Fetch and prepare colibrì model ${name}";
-              wantedBy = [ "multi-user.target" ];
-              # Ordered before the gateway so a first request cannot race the
-              # import. Not `requires`: a failed download must not take the
-              # gateway down for the models that are already present.
-              before = optional cfg.gateway.enable "llama-swap.service";
-              path = [ pkgs.coreutils pkgs.bash pkgs.curl ];
-              script = prepareScript name m;
-              serviceConfig = {
-                Type = "oneshot";
-                RemainAfterExit = true;
-                # Downloads are the point: no CPU quota, but do not let a stalled
-                # fetch time out mid-file.
-                TimeoutStartSec = "infinity";
+      systemd.tmpfiles.rules = optional cfg.colibri.enable
+        "d ${cfg.colibri.weightsDir} 0755 root root -";
+
+      # One oneshot per enabled model: download (resumable) + import.
+      systemd.services = lib.mkMerge (
+        map
+          (name:
+            let
+              m = enabledModels.${name};
+            in
+            {
+              "my-llm-colibri-${name}" = {
+                description = "Fetch and prepare colibrì model ${name}";
+                wantedBy = [ "multi-user.target" ];
+                # Ordered before the gateway so a first request cannot race the
+                # import. Not `requires`: a failed download must not take the
+                # gateway down for the models that are already present.
+                before = optional cfg.gateway.enable "llama-swap.service";
+                path = [ pkgs.coreutils pkgs.bash pkgs.curl ];
+                script = prepareScript name m;
+                serviceConfig = {
+                  Type = "oneshot";
+                  RemainAfterExit = true;
+                  # Downloads are the point: no CPU quota, but do not let a stalled
+                  # fetch time out mid-file.
+                  TimeoutStartSec = "infinity";
+                };
               };
-            };
-          })
-        (lib.attrNames enabledModels)
-    );
+            })
+          (lib.attrNames enabledModels)
+      );
 
-    services.llama-swap = mkIf cfg.gateway.enable {
-      enable = true;
-      port = cfg.gateway.port;
-      listenAddress = cfg.gateway.listenAddress;
-      openFirewall = cfg.gateway.openFirewall;
-      settings = {
-        healthCheckTimeout = cfg.gateway.healthCheckTimeout;
-        # Surface load progress in the reasoning channel so a cold start does
-        # not look like a hung request.
-        sendLoadingState = true;
-        globalTTL = 0; # per-model ttl is explicit
-        models = mapAttrs'
-          (name: m: nameValuePair m.id {
-            name = m.id;
-            cmd = serveCmd name m;
-            checkEndpoint = "/health";
-            ttl = if m.ttl != null then m.ttl else cfg.gateway.defaultTtl;
-            capabilities =
-              {
-                "in" = m.capabilities.input;
-                out = m.capabilities.output;
-                tools = m.capabilities.tools;
-              }
-              // optionalAttrs (m.capabilities.context != null) {
-                context = m.capabilities.context;
-              };
-          })
-          enabledModels;
+      services.llama-swap = mkIf cfg.gateway.enable {
+        enable = true;
+        port = cfg.gateway.port;
+        listenAddress = cfg.gateway.listenAddress;
+        openFirewall = cfg.gateway.openFirewall;
+        settings = {
+          healthCheckTimeout = cfg.gateway.healthCheckTimeout;
+          # Surface load progress in the reasoning channel so a cold start does
+          # not look like a hung request.
+          sendLoadingState = true;
+          globalTTL = 0; # per-model ttl is explicit
+          models = colibriGateway // ollamaGateway;
+        };
       };
-    };
-  };
+    })
+  ];
 }

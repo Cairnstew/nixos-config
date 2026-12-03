@@ -18,29 +18,6 @@ let
   defaultModel = "hf.co-Lewdiculous-Lumimaid-v0.2-8B-GGUF-IQ-Imatrix-Q6_K-imat";
   defaultModelPreset = "lumimaid-v2-8b";
 
-  # Canonical Ollama Go templates, used for every local model because GGUF
-  # metadata templates cannot be trusted here: lumimaid-8b v0.1 stores the
-  # bare name `llama3` (renders literally), while the newer quants carry full
-  # llama.cpp jinja (`{% %}`), which is not valid Go-template syntax and fails
-  # `ollama create` at parse time. Pinning these removes all metadata
-  # dependence; ST's per-request sampling (temp/top_p/penalties) is unaffected.
-  llama3OllamaTemplate = ''
-    {{- if .System }}<|start_header_id|>system<|end_header_id|>
-
-    {{ .System }}<|eot_id|>{{ end }}{{ if .Prompt }}<|start_header_id|>user<|end_header_id|>
-
-    {{ .Prompt }}<|eot_id|>{{ end }}<|start_header_id|>assistant<|end_header_id|>
-
-    {{ .Response }}<|eot_id|>
-  '';
-  # NOTE 2026-10-31: an earlier revision put `{{ .Response }}</s>` inside each
-  # branch; Ollama's template parser panicked at render time (`parse.Node is
-  # nil, not *parse.ListNode*, HTTP 500 on every generate) for all four
-  # Mistral-family models. Single `{{ .Response }}` outside the conditional
-  # matches Ollama's own mistral template shape and renders correctly.
-  mistralOllamaTemplate = ''
-    {{- if .System }}<s>[INST] {{ .System }} {{ .Prompt }} [/INST]{{ else }}<s>[INST] {{ .Prompt }} [/INST]{{ end }} {{ .Response }}</s>
-  '';
 in
 {
   imports = [
@@ -709,6 +686,10 @@ in
   # (/mnt/data/ollama) is intact. Breeze TTS is disabled since 2026-11-03, so
   # its ~3 GB of VRAM is back in the pool; the 12Bs fit comfortably when swapped
   # in (~7.3 GB weights + ~1.5 GB f16 KV, less with the q8 cache below).
+  #
+  # The models themselves live in the catalog (`modules/nixos/llm/catalog.nix`)
+  # and reach this module through `my.llm.hostModels.ollama`; `extraVolumes`
+  # below must keep matching the container-side `ggufPath` the catalog names.
   my.services.ollama = {
     enable = true; # re-enabled 2026-10-31 (sole backend; replaces llama.cpp)
     dataDir = "/mnt/data/ollama";
@@ -720,103 +701,16 @@ in
       kvCacheType = "q8_0";
     };
     # Operator GGUFs must be visible INSIDE the container at the same path
-    # the models below name (ggufPath is a container path): bind-mount the
-    # weights dir read-only.
+    # the catalog's `ggufPath` names (ggufPath is a container path):
+    # bind-mount the weights dir read-only.
     extraVolumes = [ "/mnt/data/llama:/mnt/data/llama:ro" ];
-    models = {
-      "hf.co/Lewdiculous/DS-R1-Qwen3-8B-ArliAI-RpR-v4-Small-GGUF-IQ-Imatrix:Q4_K_M-imat" = {
-        name = "ArliAI DS-R1-Qwen3-8B RpR v4 (reasoning)";
-        numCtx = 16000; # card: 16K training sequence length
-        # Card "Recommended Samplers": temp 1.0 (was 0.6), topK 40 unchanged.
-        temperature = 1.0;
-        topP = 1.0; # desktop-proven for this model (was 0.95)
-        topK = 40;
-        # repeatPenalty 1.0 (= disabled): the card explicitly warns RpR v4
-        # degrades with repetition-penalty samplers (even XTC/DRY). Was 1.1;
-        # 1.0 rather than unset, because Ollama's own default is 1.1 and an
-        # unset Modelfile would silently keep penalising. repeatLastN stays:
-        # it only widens the window penalties would apply to.
-        repeatPenalty = 1.0;
-        repeatLastN = 2048;
-        # NO template override: verified live 2026-10-31 that Ollama renders
-        # this Qwen3 model correctly without one (native <think> reasoning
-        # blocks). A ChatML template here would be wrong for Qwen3's native
-        # CJK token format — do not add one without a generate roundtrip.
-      };
-      # Lumimaid-8B v0.1 (previous router primary). Local file: the repo holds
-      # BOTH v1 and v2 Q6_K quants, so an `hf.co/...:Q6_K-imat` pull tag is
-      # ambiguous — ggufPath pins the verified v2 file deterministically.
-      # Usable name in ST/opencode: `lumimaid-8b` (no registry prefix, so the
-      # safeName equals the tag and existing ST wiring keeps working).
-      "lumimaid-8b" = {
-        name = "Lumimaid 8B v0.1 (local v2 Q6_K)";
-        ggufPath = "/mnt/data/llama/lumimaid-8b-Q6_K-imat.gguf";
-        numCtx = lumimaidContext;
-        temperature = 0.9;
-        topP = 0.95;
-        topK = 40;
-        repeatLastN = 2048; # echo-fix parity with the old router flag
-        template = llama3OllamaTemplate; # metadata stores bare `llama3`
-      };
-      # The remaining six pull straight from HF (single file per quant —
-      # verified unambiguous 2026-10-31). Usable ST names are the
-      # slash-normalised safeNames (e.g. hf.co-Lewdiculous-...); see catalog.
-      "hf.co/Lewdiculous/L3-8B-Stheno-v3.1-GGUF-IQ-Imatrix:Q6_K-imat" = {
-        name = "Stheno 8B v3.1 (Sao10K RP)";
-        numCtx = 8192;
-        temperature = 0.9;
-        topP = 0.95;
-        topK = 40;
-        repeatLastN = 2048;
-        template = llama3OllamaTemplate; # metadata jinja is not Go syntax
-      };
-      "hf.co/Lewdiculous/Lumimaid-v0.2-8B-GGUF-IQ-Imatrix:Q6_K-imat" = {
-        name = "Lumimaid v0.2 8B (Llama 3.1)";
-        numCtx = 8192;
-        temperature = 0.8; # card note: lower temperatures for v0.2
-        topP = 0.95;
-        topK = 40;
-        repeatLastN = 2048;
-        template = llama3OllamaTemplate;
-      };
-      "hf.co/Lewdiculous/Kunoichi-DPO-v2-7B-GGUF-Imatrix:Q6_K-imatrix" = {
-        name = "Kunoichi DPO v2 7B";
-        numCtx = 8192;
-        temperature = 0.9;
-        topP = 0.95;
-        topK = 40;
-        repeatLastN = 2048;
-        template = mistralOllamaTemplate;
-      };
-      "hf.co/Lewdiculous/InfinityRP-v1-7B-GGUF-IQ-Imatrix:Q4_K_M-imat" = {
-        name = "InfinityRP v1 7B (anti-hallucination)";
-        numCtx = 8192; # card states 8192 supported (metadata claims 32768)
-        temperature = 0.9;
-        topP = 0.95;
-        topK = 40;
-        repeatLastN = 2048;
-        template = mistralOllamaTemplate;
-      };
-      "hf.co/Lewdiculous/Captain-Eris_Violet-V0.420-12B-GGUF-ARM-Imatrix:Q4_K_M-imat" = {
-        name = "Captain Eris Violet 12B (Mistral Nemo)";
-        numCtx = 8192;
-        temperature = 0.9;
-        topP = 0.95;
-        topK = 40;
-        repeatLastN = 2048;
-        template = mistralOllamaTemplate;
-      };
-      "hf.co/Lewdiculous/Lumimaid-v0.2-12B-GGUF-IQ-Imatrix:Q4_K_M-imat" = {
-        name = "Lumimaid v0.2 12B (Mistral Nemo)";
-        numCtx = 8192;
-        temperature = 0.9;
-        topP = 0.95;
-        topK = 40;
-        repeatLastN = 2048;
-        template = mistralOllamaTemplate;
-      };
-    };
   };
+
+  # ── LLM gateway ─────────────────────────────────────────────────────────
+  # One OpenAI/Anthropic endpoint in front of every backend, so a client picks
+  # a model by id instead of a port. Ollama models are proxy-only entries (it
+  # owns loading/keep_alive); the port must stay off 8000 (SillyTavern).
+  my.llm.gateway.enable = true;
 
   # ── RisuAI (LLM Roleplay Frontend) — dormant 2026-09-01 ────────────────
   # Still off because my.profiles.ai stays off (Ollama itself is back up).
