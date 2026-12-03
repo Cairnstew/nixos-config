@@ -83,25 +83,36 @@ let
   # tag). Consumers and the gateway both address the model by this id.
   servedId = m: builtins.replaceStrings [ ":" "/" ] [ "-" "-" ] m.tag;
 
-  # Ollama models are proxy-only entries: Ollama owns loading and keep_alive,
-  # so the gateway must not try to start or unload them (ttl = 0).
-  ollamaGateway = optionalAttrs config.my.services.ollama.enable (
-    mapAttrs'
-      (name: m: nameValuePair (servedId m) {
-        name = m.name;
-        proxy = "http://127.0.0.1:${toString ollamaPort}";
-        useModelName = servedId m;
-        ttl = 0;
-        capabilities =
-          {
-            "in" = [ "text" ];
-            out = [ "text" ];
-            tools = m.tools;
-          }
-          // optionalAttrs (m.numCtx != null) { context = m.numCtx; };
-      })
-      registryOllama
-  );
+  # The id Ollama itself stores: `ollama create` names a ggufPath model by its
+  # normalised tag, while a registry pull keeps the raw tag.
+  ollamaModelId = m: if m.ggufPath != null then servedId m else m.tag;
+
+  # Ollama is a PEER, not a model entry: llama-swap requires a `cmd` for every
+  # model (an empty one is a start failure), and Ollama owns loading and
+  # keep_alive. Peers route without managing a process — Ollama's ids are
+  # reachable unqualified too, because it is the only peer.
+  ollamaPeer = optionalAttrs (config.my.services.ollama.enable && registryOllama != { }) {
+    ollama = {
+      proxy = "http://127.0.0.1:${toString ollamaPort}";
+      models = map ollamaModelId (lib.attrValues registryOllama);
+      # A cold Ollama load answers nothing until the model is resident; the
+      # gateway's default response-header timeout is far shorter than that.
+      timeouts.responseHeader = cfg.gateway.healthCheckTimeout;
+    };
+  };
+
+  # Peer models are listed as `ollama/<id>`, but consumers already send the
+  # normalised safeName. A profile pin is llama-swap's documented way to give a
+  # client a stable name for something else, so each model gets its bare id
+  # back as an alias of its peer id.
+  ollamaAliases = optionalAttrs (ollamaPeer != { }) {
+    llm-ollama = {
+      description = "Bare-id aliases for the Ollama peer models";
+      pins = lib.listToAttrs (
+        map (m: lib.nameValuePair (servedId m) "ollama/${ollamaModelId m}") (lib.attrValues registryOllama)
+      );
+    };
+  };
 
   colibriGateway = mapAttrs'
     (name: m: nameValuePair m.id {
@@ -236,7 +247,12 @@ in
           # not look like a hung request.
           sendLoadingState = true;
           globalTTL = 0; # per-model ttl is explicit
-          models = colibriGateway // ollamaGateway;
+          models = colibriGateway;
+        }
+        // optionalAttrs (ollamaPeer != { }) {
+          peers = ollamaPeer;
+          profiles = ollamaAliases;
+          hooks.on_startup.profile = "llm-ollama";
         };
       };
     })

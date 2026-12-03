@@ -132,9 +132,20 @@ when a second host serves one.
 
 `modules/nixos/ollama/services.nix` reads `cfg.allModels` (= legacy `models`
 merged with `my.llm.hostModels.ollama`); the same tag in both surfaces is an
-assertion error, not a silent merge. The gateway emits proxy-only entries
-(`proxy`, `useModelName`, `ttl = 0`) so Ollama keeps owning load/keep_alive,
-keyed by the same `safeName` consumers already send. Enabled on `server`.
+assertion error, not a silent merge. The gateway exposes Ollama as a **peer**
+(`peers.ollama`, raw Ollama ids) because llama-swap requires a `cmd` on every
+model and an empty one is a start failure — a proxy-only model entry cannot
+work. Peer models are addressed as `ollama/<id>`, so a startup profile
+(`profiles.llm-ollama`) pins each model's bare safeName to its peer id: clients
+keep sending the id they already use. The peer's `responseHeader` timeout is
+tied to `healthCheckTimeout` (a cold 7B load takes ~85 s on the 3060, and the
+default timeout is far shorter).
+
+Verified on server: bare-id request cold-loaded 4.9 GB into VRAM and generated;
+`lumimaid-8b` (ggufPath model, 7.3 GB) routed the same way; a `keep_alive: 0`
+call freed the VRAM; `/v1/models` lists 8 peer ids + 7 bare aliases
+(`lumimaid-8b` is routable but deduped from the listing because its bare id is
+the peer's own model id).
 
 ### Phase 3b — colibrì GPU builds
 

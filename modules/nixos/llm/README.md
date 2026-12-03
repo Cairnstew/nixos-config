@@ -72,6 +72,25 @@ curl -X POST http://127.0.0.1:9292/api/models/unload/lfm3-vl-2b   # force unload
 curl -s http://127.0.0.1:9292/running                             # what is loaded
 ```
 
+## Gateway ids
+
+| Backend | Listed id | What to send |
+|---|---|---|
+| colibrì | `<id>` (e.g. `lfm3-vl-2b`) | the listed id; the gateway starts/stops the engine |
+| Ollama | `ollama/<ollama id>` and the bare safeName | the bare safeName (`hf.co-Lewdiculous-…`) — same id consumers already use |
+
+Ollama is wired as a llama-swap **peer**, not as model entries: every model
+entry requires a `cmd`, and Ollama is already running under systemd. Peers are
+addressed as `peer/id`, so `profiles.llm-ollama` (activated on startup) pins
+each bare safeName to its peer id. One consequence worth knowing: `lumimaid-8b`
+is routable by its bare id but not *listed* — its bare id equals the peer's own
+model id, so llama-swap dedupes it from the list.
+
+Cold starts are slow by design: a 7B model takes ~85 s to load on the server's
+3060 and the peer's `responseHeader` timeout is tied to
+`my.llm.gateway.healthCheckTimeout` (default 600 s) so a cold request waits
+instead of failing.
+
 ## How weights are handled
 
 `systemd.services.my-llm-colibri-<name>` is a oneshot that (1) downloads the
