@@ -161,12 +161,24 @@ is SillyTavern. So on server the CUDA path is for *VRAM-resident small* models
 those are desktop/NVMe territory, and the gateway port must stay off 8000.
 
 
-### Phase 4 — consumers adapter
+### Phase 4 — consumers adapter (DONE for SillyTavern)
 
-`adapters/consumers.nix`: `modelLayers.catalog` (derive `contextSize`, preset
-name rule `/`→`-`), opencode/aider/cline/Continue providers, letta/open-webui/
-risuai defaults. Removes `GOTCHAS.md:1694` permanently. Validate by diffing the
-generated ST preset JSON against what the server ships today.
+`my.llm.models.ollama.<tag>.sillyTavern = { key; presets; }` feeds
+`services.sillytavern-nixos.modelLayers.catalog`: `contextSize` is derived from
+`numCtx`, `connection.url` from the Ollama port, and `connection.model` from
+the tag — so the hand-kept "these two numbers must match" contract is gone.
+The 8 catalog entries and their presets moved into `catalog.nix` verbatim; the
+shared RP sampling baseline is one `rpOpenai` helper (ds-r1 keeps its explicit
+preset because its card forbids repetition-penalty samplers).
+
+Proven lossless: server's `modelLayers.catalog` JSON is **byte-identical** to
+the pre-migration output (4751 bytes, 8 keys).
+
+Still open in this phase: `my.programs.{opencode,aider,cline}.ollamaModels`,
+`vscode.continue.models`, and the letta/open-webui/risuai default ids — they
+still carry their own copies. None is set on any host today (`opencode`'s
+`ollamaModels` is `{}` everywhere), so wiring them is a no-op until a host
+actually configures client-side models.
 
 ### Phase 5 — llama.cpp adapter
 

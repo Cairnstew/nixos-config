@@ -35,8 +35,15 @@ Ollama's native `/api/*`; clients that need that wire protocol keep talking to
 | `my.llm.models.colibri.<name>.gpu` | `"cpu"` | `cpu` only in this phase (phase 3b adds Vulkan/CUDA) |
 | `my.llm.models.colibri.<name>.capabilities` | `{}` | Advertised on `GET /v1/models` |
 
-## Usage
+## SillyTavern
 
+Set `sillyTavern = { key; presets; }` on a model and it is generated into
+`services.sillytavern-nixos.modelLayers.catalog`: `contextSize` comes from
+`numCtx`, `connection.model` from the tag, `connection.url` from the Ollama
+port. Preset files keep upstream's `missing` policy, so an existing preset is
+never rewritten — delete it in the UI if a `connection.*` value changes.
+
+## Usage
 ```nix
 my.llm = {
   gateway.enable = true;

@@ -48,5 +48,22 @@ in
         gateway fronts the backends and cannot share a port with one.
       '';
     }
+    {
+      assertion =
+        lib.all (m: m.sillyTavern == null || m.numCtx != null) (lib.attrValues cfg.models.ollama);
+      message = ''
+        my.llm.models.ollama.*.sillyTavern requires numCtx: SillyTavern's
+        catalog `contextSize` is derived from it, never hand-written.
+      '';
+    }
+    {
+      assertion =
+        let keys = map (m: m.sillyTavern.key) (lib.filter (m: m.sillyTavern != null) (lib.attrValues cfg.models.ollama));
+        in lib.length keys == lib.length (lib.unique keys);
+      message = ''
+        my.llm.models.ollama.*.sillyTavern.key must be unique: two models
+        would claim the same SillyTavern catalog entry.
+      '';
+    }
   ];
 }

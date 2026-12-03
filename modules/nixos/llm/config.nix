@@ -114,6 +114,24 @@ let
     };
   };
 
+  # SillyTavern's generated catalog. `contextSize` is derived from `numCtx` and
+  # the connection model from the tag, so the old hand-maintained copy (which
+  # had to be kept equal by hand — GOTCHAS.md:1694) is gone.
+  stModels = filterAttrs (_: m: m.sillyTavern != null) registryOllama;
+
+  sillyTavernCatalog = optionalAttrs (config ? services && config.services ? sillytavern-nixos) (
+    mapAttrs'
+      (name: m: nameValuePair m.sillyTavern.key {
+        contextSize = m.numCtx;
+        connection = {
+          url = "http://127.0.0.1:${toString ollamaPort}/v1";
+          model = servedId m;
+        };
+        inherit (m.sillyTavern) presets;
+      })
+      stModels
+  );
+
   colibriGateway = mapAttrs'
     (name: m: nameValuePair m.id {
       name = m.id;
@@ -192,14 +210,19 @@ let
 in
 {
   config = lib.mkMerge [
-    {
-      # Registry → Ollama consumer surface. Emitted regardless of the gateway:
-      # `my.services.ollama` merges this into its own model set (legacy entries
-      # keep working; a duplicate tag is an assertion error there).
-      my.llm.hostModels.ollama = mapAttrs'
-        (name: m: nameValuePair m.tag (removeAttrs m [ "tag" "hosts" ]))
-        registryOllama;
-    }
+    (
+      {
+        # Registry → Ollama consumer surface. Emitted regardless of the gateway:
+        # `my.services.ollama` merges this into its own model set (legacy entries
+        # keep working; a duplicate tag is an assertion error there).
+        my.llm.hostModels.ollama = mapAttrs'
+          (name: m: nameValuePair m.tag (removeAttrs m [ "tag" "hosts" "sillyTavern" ]))
+          registryOllama;
+
+        # SillyTavern's generated catalog (empty when no model declares it).
+        services.sillytavern-nixos.modelLayers.catalog = sillyTavernCatalog;
+      }
+    )
 
     (mkIf (cfg.gateway.enable || cfg.colibri.enable) {
       assertions = [ ];

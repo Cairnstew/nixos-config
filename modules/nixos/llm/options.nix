@@ -221,6 +221,29 @@ in
                   nowhere.
                 '';
               };
+
+              sillyTavern = mkOption {
+                type = types.nullOr (types.submodule {
+                  options = {
+                    key = mkOption {
+                      type = types.str;
+                      example = "stheno-8b";
+                      description = ''
+                        SillyTavern catalog/preset key. `contextSize` is
+                        derived from `numCtx` and `connection.model` from the
+                        tag, so neither is repeated here.
+                      '';
+                    };
+                    presets = mkOption {
+                      type = types.attrsOf types.anything;
+                      default = { };
+                      description = "`modelLayers` presets: openai, reasoning, sysprompt, context, instruct.";
+                    };
+                  };
+                });
+                default = null;
+                description = "Expose this model to SillyTavern's generated catalog.";
+              };
             };
           })
         ];
