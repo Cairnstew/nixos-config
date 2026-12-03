@@ -1,0 +1,100 @@
+# LLM (colibrì + gateway)
+
+Declarative local-LLM surface. Phase 1 of the unified model registry described
+in [PLAN.md](./PLAN.md): the **colibrì backend** and the **llama-swap gateway**,
+which gives every local model one endpoint and starts/stops engines on demand.
+
+## Why a gateway
+
+`coli serve` is one model per process with no unload endpoint, and Ollama and
+llama.cpp each expose their own port. llama-swap sits in front and routes by
+model id: a request for a stopped model starts it, and an idle model is
+unloaded after `ttl`. That is the Ollama-like UX — one base URL, pick the model
+per request — across heterogeneous engines.
+
+It speaks **OpenAI, Anthropic and llama-server** APIs. It does **not** speak
+Ollama's native `/api/*`; clients that need that wire protocol keep talking to
+`my.services.ollama.port` directly.
+
+## Options
+
+| Option | Default | Description |
+|---|---|---|
+| `my.llm.gateway.enable` | `false` | llama-swap in front of the backends |
+| `my.llm.gateway.port` | `9292` | Gateway port |
+| `my.llm.gateway.listenAddress` | `"127.0.0.1"` | Bind address |
+| `my.llm.gateway.defaultTtl` | `900` | Idle seconds before unload (`0` = never) |
+| `my.llm.gateway.healthCheckTimeout` | `600` | Cold-start budget |
+| `my.llm.colibri.enable` | `false` | colibrì backend |
+| `my.llm.colibri.weightsDir` | `"/var/lib/llm"` | Weight root (data disk) |
+| `my.llm.colibri.package` | flake input | Override the engine package |
+| `my.llm.models.colibri.<name>.enable` | `false` | Serve this model |
+| `my.llm.models.colibri.<name>.source` | — | `{ repo; revision; file; mmproj; }`, revision pinned to a commit |
+| `my.llm.models.colibri.<name>.ctx` | `null` | Context length |
+| `my.llm.models.colibri.<name>.ttl` | `null` | Per-model idle unload |
+| `my.llm.models.colibri.<name>.gpu` | `"cpu"` | `cpu` only in this phase (phase 3b adds Vulkan/CUDA) |
+| `my.llm.models.colibri.<name>.capabilities` | `{}` | Advertised on `GET /v1/models` |
+
+## Usage
+
+```nix
+my.llm = {
+  gateway.enable = true;
+
+  colibri = {
+    enable = true;
+    weightsDir = "/mnt/data/llm";
+  };
+
+  models.colibri."lfm3-vl-2b" = {
+    enable = true;
+    source = {
+      repo = "LiquidAI/LFM3-VL-2B-GGUF";
+      revision = "1add221a5ea6c047fcf1eaaf2d247939d7cf8849";
+      file = "LFM3-VL-2B-Q4_K_M.gguf";
+      mmproj = "mmproj-LFM3-VL-2B-Q8_0.gguf";
+    };
+    ctx = 32768;
+    capabilities = { input = [ "text" "image" ]; tools = true; context = 32768; };
+  };
+};
+```
+
+Then:
+
+```sh
+curl -s http://127.0.0.1:9292/v1/models | jq '.data[].id'
+curl -s http://127.0.0.1:9292/v1/chat/completions \
+  -H 'content-type: application/json' \
+  -d '{"model":"lfm3-vl-2b","messages":[{"role":"user","content":"hi"}]}'
+
+curl -X POST http://127.0.0.1:9292/api/models/unload/lfm3-vl-2b   # force unload
+curl -s http://127.0.0.1:9292/running                             # what is loaded
+```
+
+## How weights are handled
+
+`systemd.services.my-llm-colibri-<name>` is a oneshot that (1) downloads the
+pinned GGUF files with `curl --continue-at -` into
+`<weightsDir>/colibri/<name>/`, and (2) runs `coli import --mode link` into
+`<weightsDir>/colibri/<name>/model/` once. Both steps are idempotent, so a
+rebuild or a reboot resumes rather than restarts. Nothing is fetched into the
+Nix store.
+
+The unit is ordered `before` the gateway but is **not** `requires`d by it — a
+failed download must not take down models that are already present.
+
+## Packaging note
+
+The `colibri` flake input is consumed for its package only. `installPhase` is
+replaced so `coli` is wrapped with plain `python3`: upstream's `pythonEnv`
+pulls torch for its *converters*, which `coli serve` never imports (~2 GB kept
+out of every host's closure). Because of this, bumping the `colibri` input
+warrants re-reading its `flake.nix` `installPhase` — see `modules/AGENT.md` §4.2
+(`upstream.mode = "wrapped"`).
+
+## Tests
+
+`tests.nix` asserts: a model cannot be enabled without `colibri.enable`; ids are
+unique; `source.revision` is pinned; `weightsDir` is absolute; `gpu` is `cpu`
+(this phase); the gateway port does not collide with Ollama's.

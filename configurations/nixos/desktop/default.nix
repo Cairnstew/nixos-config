@@ -1288,6 +1288,39 @@
     dataDir = "/mnt/data/ollama";
   };
 
+  # ── Local LLM: colibrì behind the llama-swap gateway ──────────────────────
+  # Phase 1 of the model registry (modules/nixos/llm/PLAN.md): one small model
+  # served end-to-end so the gateway, the resumable download and the import
+  # step can be exercised before the registry grows. Weights live on /mnt/data
+  # because / has ~14 GiB free and a single model can exceed that. The gateway
+  # is loopback-only on 9292 — 11434 belongs to Ollama (disabled on this host).
+  my.llm = {
+    gateway.enable = true;
+
+    colibri = {
+      enable = true;
+      weightsDir = "/mnt/data/llm";
+    };
+
+    # 1.1 GB head, 203 MB vision projector; CPU engine for now (phase 3b adds
+    # the RX 6600 via a VK=1 build).
+    models.colibri."lfm3-vl-2b" = {
+      enable = true;
+      source = {
+        repo = "LiquidAI/LFM3-VL-2B-GGUF";
+        revision = "1add221a5ea6c047fcf1eaaf2d247939d7cf8849";
+        file = "LFM3-VL-2B-Q4_K_M.gguf";
+        mmproj = "mmproj-LFM3-VL-2B-Q8_0.gguf";
+      };
+      ctx = 32768;
+      capabilities = {
+        input = [ "text" "image" ];
+        tools = true;
+        context = 32768;
+      };
+    };
+  };
+
   # ── AI Desktop App ──────────────────────────────────────────────────────────
   # The API server is deliberately OFF: `jan serve` in Jan 0.8.4 launches the
   # full GUI instead of binding :1337, so the module's ExecStartPost probe fails

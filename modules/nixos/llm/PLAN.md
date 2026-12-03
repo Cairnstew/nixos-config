@@ -1,0 +1,192 @@
+# LLM model registry — plan
+
+Status: **phase 1 implemented** (this directory). Phases 2+ are not started.
+This file is the working plan; update it as phases land.
+
+## Decisions (agreed 2026-12-03)
+
+1. **Gateway on both hosts** — llama-swap in front on `server` and `desktop`.
+2. **Ids stay stable** — existing Ollama tags/safeNames and SillyTavern preset
+   keys are not renamed; canonical names are added alongside.
+3. **Placement in the declaration** — a model names its hosts; host configs
+   stay empty of model lists.
+4. **Small pilot first** — one small model, end-to-end, before the registry.
+5. **Legacy accepted** — `my.services.ollama.models` keeps working; declaring
+   the same id twice is an assertion error, not a silent override.
+6. **colibrì via flake input** — `github:JustVugg/colibri`, consumed for its
+   package only.
+
+## Problem being solved
+
+Five independent model catalogs, none of which references another:
+
+| # | Catalog | Evidence |
+|---|---|---|
+| 1 | `my.services.ollama.models` — 8 tags, server-only | `modules/nixos/ollama/options.nix:37-67`, `configurations/nixos/server/default.nix:726-810` |
+| 2 | `modelLayers.catalog` — same weights, different ids, `contextSize` manually kept equal to `numCtx` | `server/default.nix:1137-1329`, contract comment `:1130-1131`, `GOTCHAS.md:1694` |
+| 3 | `my.programs.opencode.ollamaModels` | `modules/home/opencode/options.nix:456-477` → `providers.nix:19-48` |
+| 4 | aider / cline / Continue copies | `aider/options.nix:26`, `cline/options.nix:13-32`, `vscode/config.nix:27-45` |
+| 5 | `flake.config.ollamaModels` — **dead**, no reader | `modules/flake-parts/config.nix:318-322` |
+
+Plus three id spaces joined only by comments (raw HF tag → Ollama `safeName`
+`services.nix:126` → ST catalog key → `connection.model`), and a hardcoded id
+in `modules/nixos/profiles/system/ai.nix:36`.
+
+Every recorded Ollama bug in `GOTCHAS.md` is a *derived-data* bug: inert
+`*_default` flags (`:2036`), `think` emitted though rejected (`:294`), stale
+presets (`:1720`), duplicate manifests (`:2052`), stale `connection.url`
+(`:2068`). A registry that derives instead of copying removes the class.
+
+## Target architecture
+
+```
+my.llm.sources.<name>          # weight facts: { hf { repo; revision; file } | local path; }
+my.llm.models.<backend>.<name> # ollama | colibri | llamaCpp — per-backend knobs
+my.llm.defaults.<consumer>     # "ollama/<name>" | "colibri/<name>" -> resolved per consumer
+my.llm.gateway                 # llama-swap: one port, on-demand load, idle unload
+```
+
+Shared entry fields (the part every backend needs):
+
+```nix
+{ contextLength; capabilities = { input; output; tools; }; hosts = [ "server" ];
+  roles = { opencode = "default" | true; aider; cline; sillyTavern; }; }
+```
+
+Backend adapters consume the registry and emit the **existing native** options,
+so every current consumer keeps working unchanged:
+
+| Emitted target | Replaces |
+|---|---|
+| `my.services.ollama.models` | hand-written entries (union with legacy, collision = error) |
+| `modelLayers.catalog` | hand-written entries; **`contextSize` derived**, killing the `numCtx` contract |
+| `my.programs.{opencode,aider,cline}.ollamaModels` | their mirrored copies |
+| `letta` / `open-webui` / `risuai` / `jan` defaults | hardcoded ids and `http://ollama:11434` |
+| `services.llama-swap.settings.models` | n/a — new |
+
+### Why per-backend nesting (not a flat `my.llm.models.<name>`)
+
+The stacks take disjoint knobs — Ollama needs a Modelfile parameter set, a tag
+and a container-visible weight path; llama.cpp needs `weights.path`, `ngl`,
+`chat-template-file`; colibrì needs an engine, a prepared directory and a
+context. One weight set may also be served by two backends under different ids.
+`my.llm.sources` carries the shared half, so nothing is copied.
+
+### Gateway semantics
+
+| Backend | Gateway entry | Lifecycle |
+|---|---|---|
+| Ollama | `proxy: http://127.0.0.1:11434` + `useModelName: <tag>` | Ollama's own `keep_alive`; proxy-only entries are legal (`cmd` is not required in the schema) |
+| colibrì | `cmd: coli serve … --port ${PORT}`, `checkEndpoint: /health` | `ttl` unload; `checkEndpoint` returns 503 while the engine loads |
+| llama.cpp | `cmd: llama-server …` | `ttl` unload (supersedes `router.idleUnloadSeconds`, `server/default.nix:865`) |
+
+Limitation to keep documented: the gateway speaks OpenAI/Anthropic/llama-server,
+**not** Ollama's native `/api/*`. Native-protocol clients stay on `:11434`.
+
+## Phases
+
+### Phase 1 — colibrì + gateway (DONE)
+
+- `flake.nix`: `colibri` input (`inputs.nixpkgs.follows = "nixpkgs"`).
+- `modules/nixos/llm/`: options/config/tests/meta/README; registered in
+  `modules/nixos/common.nix`.
+- Package: upstream derivation with `installPhase` replaced → plain `python3`
+  wrapper, no torch. CPU engine only.
+- Weights: resumable `curl` + `coli import --mode link` oneshot per model,
+  ordered before the gateway, never `requires`d by it.
+- Gateway: `services.llama-swap` fed from `my.llm.models.colibri.*`.
+- Pilot: `LiquidAI/LFM3-VL-2B-GGUF` Q4_K_M (1.1 GB) + `mmproj` Q8_0 on desktop.
+
+Validation: `nix eval` the desktop config; `systemctl start
+my-llm-colibri-lfm3-vl-2b`; `curl /v1/models`; a chat completion; `POST
+/api/models/unload/lfm3-vl-2b`; confirm RSS returns to baseline.
+
+**Validation log (2026-12-03, desktop, CPU engine):**
+
+- `nix build` of the re-wrapped derivation: 232.7 MiB closure, `coli 2.2.0`;
+  derivation inputs confirm the torch `python3-*-env` is gone.
+- `coli import` picked up the vision tower automatically:
+  `vision tower: …/mmproj-LFM3-VL-2B-Q8_0.gguf`, `mode link`.
+- `coli serve` alone: `/health` 200 in 2 s, `/v1/models` reports
+  `input_modalities: ["text","image"]`, `context_length: 32768`.
+- Through the generated, llama-swap-validated YAML: `/v1/models` lists the
+  model `status: unloaded`; a chat request cold-started `coli serve` on port
+  5800 and returned `"OK."` with `finish_reason: stop`; `/running` showed
+  `state: ready`; `POST /api/models/unload/lfm3-vl-2b` returned `OK` and
+  `/running` was empty afterwards.
+
+
+### Phase 2 — registry skeleton (no behaviour change)
+
+`types.nix` + `catalog.nix` (all existing models, commented-out consumers),
+`my.llm.sources`, `hosts` filtering, and the `defaults` resolver. Ships with
+zero emitted config; `nixos-rebuild dry-activate` on server must produce
+byte-identical output.
+
+### Phase 3 — Ollama adapter
+
+Emit `my.services.ollama.models` from `my.llm.models.ollama.*`; legacy entries
+accepted with a collision assertion. Delete the server's 8-entry block. Keep
+pillars: `safeName` transform, `ggufPath` = container-visible path with the
+matching bind mount, Modelfile parameter set, unit names (`docker-ollama`,
+`ollama-pull-models`, `ollama-unload` — referenced by hardening quotas at
+`hardening/options.nix:257-261` and `server/default.nix:586`).
+
+### Phase 3b — colibrì GPU builds
+
+`VK=1` (desktop, RADV) / `CUDA=1` (server): override `buildPhase` too, add
+`shaderc`/`vulkan-headers` at build and `--prefix LD_LIBRARY_PATH` with the
+Vulkan loader (`backend_vulkan.c` dlopens it). Then relax the `gpu = "cpu"`
+assertion. Verify on the 6600 (Vulkan) and the 3060 (CUDA).
+
+### Phase 4 — consumers adapter
+
+`adapters/consumers.nix`: `modelLayers.catalog` (derive `contextSize`, preset
+name rule `/`→`-`), opencode/aider/cline/Continue providers, letta/open-webui/
+risuai defaults. Removes `GOTCHAS.md:1694` permanently. Validate by diffing the
+generated ST preset JSON against what the server ships today.
+
+### Phase 5 — llama.cpp adapter
+
+Move the six hand-declared `services.llama-cpp-nixos.models` entries
+(`server/default.nix:912-1017`) into the registry; keep `ngl`/`flash-attn`/
+`repeat-last-n`/`chat-template-file` as backend `args`. Decide whether
+llama-swap replaces the upstream router (`idleUnloadSeconds`) or front-ends it.
+
+### Phase 6 — cleanup
+
+Delete `flake.config.ollamaModels` and its 7 populated models (no reader).
+Update `HEATMAP.md`, `STRUCTURE.md`, `modules/nixos/llm/README.md`.
+
+## Coupling that must not break
+
+1. `safeName` = `:`/`/` → `-` (`services.nix:126`); both raw tag and alias exist.
+2. `ggufPath` is a **container** path — host bind must match (`options.nix:49-54`).
+3. Unit names referenced by hardening quotas; renaming creates units with no
+   `ExecStart` (the desktop trap at `desktop/default.nix:100-110`).
+4. Container name `ollama` + network alias `ollama` hardcoded by
+   open-webui/letta/risuai.
+5. ST preset policy `missing` never rewrites; a `connection.url` change needs
+   explicit deletion (`GOTCHAS.md:2068`).
+6. `opencode_default` / `aider_default` / `cline_default` stay per-module.
+7. GPU launch args depend on the host's `gpu.*` profile being enabled.
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| Upstream `installPhase` drifts on a colibrì bump | pinned rev; README points at `modules/AGENT.md` §4.2 to re-read it; build failure is loud |
+| Cold start looks like a hang | `healthCheckTimeout = 600`, `sendLoadingState = true` |
+| Download at boot delays the gateway | oneshot is `before`, not `requires`; existing models still serve |
+| Model id churn breaks clients | decision 2: ids are added, never renamed |
+| Store exhaustion | weights only under `weightsDir`; torch kept out of the closure |
+| Disk on desktop `/` is 97 % full | pilot weights go to `weightsDir` override (`/mnt/data`) |
+
+## Deferred / open
+
+- API key for the gateway: needs an `agenix` secret + the
+  `config.age.secrets ? "<name>"` guard; not wired (localhost-only for now).
+- Whether `my.llm.gateway` should replace Ollama as the *default* client target
+  on desktop, or stay a secondary endpoint.
+- `my.llm.models.ollama.*` and `llamaCpp` options are not declared yet by
+  design — they land in phases 3 and 5 together with their adapters.

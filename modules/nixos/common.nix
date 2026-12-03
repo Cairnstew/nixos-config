@@ -52,6 +52,7 @@ in
     ./monitoring
 
     # ── AI Frontends ────────────────────────────────────────────────────────
+    ./llm
     ./open-webui
     ./letta
     ./jan

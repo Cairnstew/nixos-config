@@ -116,6 +116,15 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # colibrì — MoE inference engine that streams expert weights from disk
+    # (GLM, DeepSeek, Qwen, OLMoE, ...). Consumed only for its package; the
+    # module wiring lives in modules/nixos/llm/. `follows` keeps it on our
+    # nixpkgs instead of pulling a second copy: the build only needs gcc.
+    colibri = {
+      url = "github:JustVugg/colibri";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Pre-encoded Breeze TTS voices (one `<character>-voice` package per
     # packs/<character>/ directory, each a single `<Name>.breeze`). Consumed by
     # services.breeze-tts-nixos.voices on the host running the speech backend.

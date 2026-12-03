@@ -1,0 +1,196 @@
+# my.llm — declarative local-LLM surface.
+#
+# Phase 1 (this commit): the colibrì backend plus the llama-swap gateway in
+# front of it. The unified registry (`my.llm.models.ollama.*`,
+# `my.llm.models.llamaCpp.*`, `my.llm.sources.*`, `my.llm.defaults.*`) is
+# planned in ./PLAN.md and is intentionally NOT declared yet: the slice has to
+# work end-to-end before the registry grows around it.
+{ lib, ... }:
+let
+  inherit (lib) mkEnableOption mkOption types;
+
+  # Where a model's weights come from. Pinned by Hugging Face commit sha, not
+  # by branch: the download is resumable and must stay byte-stable across
+  # rebuilds. Weights never enter /nix/store (see PLAN.md §5).
+  sourceModule = {
+    options = {
+      repo = mkOption {
+        type = types.str;
+        example = "LiquidAI/LFM3-VL-2B-GGUF";
+        description = "Hugging Face repository id.";
+      };
+      revision = mkOption {
+        type = types.str;
+        example = "1add221a5ea6c047fcf1eaaf2d247939d7cf8849";
+        description = "Immutable Hugging Face commit sha (not a branch name).";
+      };
+      file = mkOption {
+        type = types.str;
+        example = "LFM3-VL-2B-Q4_K_M.gguf";
+        description = "GGUF file inside the repository.";
+      };
+      mmproj = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "mmproj-LFM3-VL-2B-Q8_0.gguf";
+        description = "Multimodal projector GGUF, required for vision models.";
+      };
+    };
+  };
+
+  # Facts a client needs from `GET /v1/models`. Kept separate from the model
+  # entry so the future registry can hoist it to `my.llm.sources.<name>`.
+  capabilitiesModule = {
+    options = {
+      input = mkOption {
+        type = types.listOf (types.enum [ "text" "image" "audio" "video" ]);
+        default = [ "text" ];
+      };
+      output = mkOption {
+        type = types.listOf (types.enum [ "text" "audio" "image" "video" "decisions" ]);
+        default = [ "text" ];
+      };
+      tools = mkOption {
+        type = types.bool;
+        default = false;
+        description = "The model supports native tool calling.";
+      };
+      context = mkOption {
+        type = types.nullOr types.int;
+        default = null;
+        description = "Context window reported to clients (tokens).";
+      };
+    };
+  };
+in
+{
+  options.my.llm = {
+    gateway = {
+      enable = mkEnableOption ''
+        llama-swap gateway: one OpenAI/Anthropic-compatible endpoint in front of
+        every local inference backend, with on-demand start and idle unload.
+
+        Note it speaks OpenAI, Anthropic and llama-server APIs — not Ollama's
+        native /api/*. Clients that need the native Ollama wire protocol keep
+        talking to `my.services.ollama.port` directly.
+      '';
+
+      port = mkOption {
+        type = types.port;
+        default = 9292;
+        description = "Port the gateway listens on.";
+      };
+
+      listenAddress = mkOption {
+        type = types.str;
+        default = "127.0.0.1";
+        description = "Address the gateway binds to.";
+      };
+
+      openFirewall = mkOption {
+        type = types.bool;
+        default = false;
+        description = "Open `port` in the firewall.";
+      };
+
+      healthCheckTimeout = mkOption {
+        type = types.int;
+        default = 600;
+        description = ''
+          Seconds the gateway waits for a model to become ready. colibrì loads
+          the engine before serving (tens of seconds for a multi-GB model), and
+          the countdown restarts while the upstream reports progress.
+        '';
+      };
+
+      defaultTtl = mkOption {
+        type = types.int;
+        default = 900;
+        description = ''
+          Idle seconds before the gateway unloads a model it started. `0`
+          disables automatic unloading.
+        '';
+      };
+    };
+
+    colibri = {
+      enable = mkEnableOption "colibrì backend (expert weights streamed from disk)";
+
+      package = mkOption {
+        type = types.nullOr types.package;
+        default = null;
+        description = ''
+          Override the colibrì package. Defaults to the `colibri` flake input,
+          re-wrapped without its converter-only Python environment (torch).
+        '';
+      };
+
+      weightsDir = mkOption {
+        type = types.str;
+        default = "/var/lib/llm";
+        description = ''
+          Root for downloaded/prepared weights. Must be on a data disk: a
+          single model ranges from ~1 GB to several hundred GB, so this never
+          goes into the Nix store.
+        '';
+      };
+    };
+
+    models.colibri = mkOption {
+      type = types.attrsOf (types.submodule (
+        { name, ... }: {
+          options = {
+            enable = mkEnableOption "this colibrì model";
+
+            id = mkOption {
+              type = types.str;
+              default = name;
+              description = "Model id served to clients (must be unique).";
+            };
+
+            source = mkOption {
+              type = types.submodule sourceModule;
+              description = "Pinned GGUF download.";
+            };
+
+            ctx = mkOption {
+              type = types.nullOr types.int;
+              default = null;
+              description = "Context length (--ctx). null lets the engine size it.";
+            };
+
+            ttl = mkOption {
+              type = types.nullOr types.int;
+              default = null;
+              description = "Idle unload seconds; null uses `gateway.defaultTtl`.";
+            };
+
+            gpu = mkOption {
+              type = types.enum [ "cpu" "vulkan" "cuda" ];
+              default = "cpu";
+              description = ''
+                Backend the engine runs on. Only `cpu` is wired in this phase:
+                the GPU builds need `VK=1`/`CUDA=1` plus a Vulkan loader on the
+                wrapper's rpath, tracked as phase 3b in ./PLAN.md.
+              '';
+            };
+
+            extraArgs = mkOption {
+              type = types.listOf types.str;
+              default = [ ];
+              description = "Extra arguments appended to `coli serve`.";
+            };
+
+            capabilities = mkOption {
+              type = types.submodule capabilitiesModule;
+              default = { };
+              description = "Capabilities advertised on `GET /v1/models`.";
+            };
+          };
+        }
+      ));
+      default = { };
+      description = "colibrì models served through the gateway.";
+    };
+  };
+}
