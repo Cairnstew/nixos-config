@@ -1311,7 +1311,11 @@
     # 1.1 GB head, 203 MB vision projector; CPU engine for now (phase 3b adds
     # the RX 6600 via a VK=1 build).
     models.colibri."lfm3-vl-2b" = {
-      enable = true;
+      # Disabled 2026-12-04: kept as the gateway/registry pilot, but it is not
+      # a usable client (see modules/nixos/llm/PLAN.md — 23.4k-token prompts
+      # take ~20 minutes here). With no enabled model the gateway has nothing
+      # to start, so nothing can pull the weights into VRAM.
+      enable = false;
       source = {
         repo = "LiquidAI/LFM3-VL-2B-GGUF";
         revision = "1add221a5ea6c047fcf1eaaf2d247939d7cf8849";
