@@ -1318,11 +1318,18 @@
         file = "LFM3-VL-2B-Q4_K_M.gguf";
         mmproj = "mmproj-LFM3-VL-2B-Q8_0.gguf";
       };
-      ctx = 32768;
+      # LFM3-VL-2B declares max_position_embeddings 128000; 32k was a
+      # self-imposed ceiling that left OpenCode's prompt budget below this
+      # repo's system prompt, so it compacted before the first request.
+      ctx = 65536;
+      # Idle unload. The engine also keeps decoding a request after its
+      # client gives up, so a shorter TTL releases the card sooner once that
+      # work finally stops (and `api/models/unload/<id>` stops it now).
+      ttl = 300;
       capabilities = {
         input = [ "text" "image" ];
         tools = true;
-        context = 32768;
+        context = 65536;
       };
     };
   };
@@ -1472,8 +1479,8 @@
             # afford, and the gateway's client is a smoke test, not an agent.
             capabilities.tools = false;
             limit = {
-              context = 32768;
-              output = 2048;
+              context = 65536;
+              output = 4096;
             };
           };
         };
