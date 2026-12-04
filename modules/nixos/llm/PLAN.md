@@ -188,6 +188,15 @@ still carry their own copies. None is set on any host today (`opencode`'s
 `ollamaModels` is `{}` everywhere), so wiring them is a no-op until a host
 actually configures client-side models.
 
+**First client wired (desktop):** OpenCode. The gateway is declared as a
+`colibri` provider in `configurations/nixos/desktop/default.nix`
+(`my.homeManager.extraConfig.my.programs.opencode`), allow-listed through
+`policies.extraPolicies` because the repo denies every provider by default and
+a narrower config cannot lift a broader deny. `headerTimeout`/`chunkTimeout`
+are off and tools are disabled: the 2B pilot needs minutes to prefill
+OpenCode's ~12k-token prompt at ~100 tok/s. Verified with
+`opencode run --model colibri/lfm3-vl-2b` → `OK`.
+
 ### Phase 5 — llama.cpp adapter
 
 Move the six hand-declared `services.llama-cpp-nixos.models` entries

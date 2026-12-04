@@ -45,6 +45,33 @@ Set `sillyTavern = { key; presets; }` on a model and it is generated into
 port. Preset files keep upstream's `missing` policy, so an existing preset is
 never rewritten — delete it in the UI if a `connection.*` value changes.
 
+## OpenCode
+
+Desktop declares the gateway as a `colibri` provider, so the models show up in
+`/models` and `opencode models` as `colibri/<id>`:
+
+```nix
+my.programs.opencode = {
+  # The repo denies every provider by default; this appends after that list.
+  policies.extraPolicies = [
+    { action = "provider.use"; effect = "allow"; resource = "colibri"; }
+  ];
+  settings.providers.colibri = {
+    package = "@opencode/ai/providers/openai-compatible";
+    settings = {
+      baseURL = "http://127.0.0.1:9292/v1";
+      apiKey = "local";            # the gateway is unauthenticated
+      headerTimeout = false;       # a cold 2B prefill exceeds 5 minutes
+      chunkTimeout = false;
+    };
+    models."lfm3-vl-2b".capabilities.tools = false;
+  };
+};
+```
+
+A project `opencode.json` cannot whitelist it: OpenCode never lets a narrower
+config lift a broader provider deny.
+
 ## Usage
 ```nix
 my.llm = {
