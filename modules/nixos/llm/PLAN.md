@@ -200,6 +200,15 @@ llama-swap replaces the upstream router (`idleUnloadSeconds`) or front-ends it.
 Delete `flake.config.ollamaModels` and its 7 populated models (no reader).
 Update `HEATMAP.md`, `STRUCTURE.md`, `modules/nixos/llm/README.md`.
 
+### Gateway exposure (DONE)
+
+`my.llm.gateway.exposeThroughProxy` registers an upstream in
+`my.services.proxy`: Caddy `handle_path /llm/*` (prefix stripped) in front of
+the gateway, reachable at the tailnet HTTPS port that `tailscale serve` already
+fronts. Access is tailnet-ACL-gated and the gateway is unauthenticated (no API
+key yet) — the same exposure Ollama already has on `0.0.0.0:11434`. Verified on
+desktop: `https://desktop.tail685690.ts.net/llm/v1/models` → `lfm3-vl-2b`.
+
 ## Coupling that must not break
 
 1. `safeName` = `:`/`/` → `-` (`services.nix:126`); both raw tag and alias exist.
@@ -227,8 +236,12 @@ Update `HEATMAP.md`, `STRUCTURE.md`, `modules/nixos/llm/README.md`.
 ## Deferred / open
 
 - API key for the gateway: needs an `agenix` secret + the
-  `config.age.secrets ? "<name>"` guard; not wired (localhost-only for now).
+  `config.age.secrets ? "<name>"` guard; not wired (tailnet ACLs only).
 - Whether `my.llm.gateway` should replace Ollama as the *default* client target
   on desktop, or stay a secondary endpoint.
+- `server` is offline as of 2026-12-04, so its gateway/proxy exposure is
+  committed but not deployed.
+- CUDA build (`backend = "cuda"`) is wired but never built — needs
+  `cudaPackages` + a host that actually serves colibrì from an NVIDIA card.
 - `my.llm.models.ollama.*` and `llamaCpp` options are not declared yet by
   design — they land in phases 3 and 5 together with their adapters.
