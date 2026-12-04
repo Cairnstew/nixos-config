@@ -1441,6 +1441,44 @@
         modsDir = "/mnt/media/Modding/mods";
       };
 
+      # Local LLM gateway (`my.llm.gateway`) as an opencode provider, so the
+      # models declared in modules/nixos/llm/catalog.nix are pickable under
+      # /models. Two things the gateway needs and the defaults do not give it:
+      #  - the repo policy denies every provider except an explicit allow-list
+      #    (modules/nixos/homeManager/config.nix), and a project config cannot
+      #    lift a global deny, so `colibri` is appended here;
+      #  - opencode's default 5-minute header timeout is shorter than the 2B
+      #    model needs to prefill a ~12k-token system prompt on this GPU
+      #    (~100 tok/s), so both timeouts are disabled.
+      opencode = {
+        # Appended after the generated deny-all + allow-list, so it does not
+        # have to repeat the providers the host already allows.
+        policies.extraPolicies = [
+          { action = "provider.use"; effect = "allow"; resource = "colibri"; }
+        ];
+        settings.providers.colibri = {
+          name = "colibri (llama-swap)";
+          package = "@opencode/ai/providers/openai-compatible";
+          settings = {
+            baseURL = "http://127.0.0.1:9292/v1";
+            # The gateway is unauthenticated; any non-empty key is accepted.
+            apiKey = "local";
+            headerTimeout = false;
+            chunkTimeout = false;
+          };
+          models."lfm3-vl-2b" = {
+            name = "LFM3-VL 2B (local)";
+            # No tool schemas: they cost prompt tokens this model cannot
+            # afford, and the gateway's client is a smoke test, not an agent.
+            capabilities.tools = false;
+            limit = {
+              context = 32768;
+              output = 2048;
+            };
+          };
+        };
+      };
+
       # VNC viewer for the server's remote-gui virtual display (Prism Launcher
       # headless on Xvfb, shared via x11vnc). Connect with `vnc-server` or the
       # "VNC: server" desktop entry.
