@@ -188,6 +188,16 @@ still carry their own copies. None is set on any host today (`opencode`'s
 `ollamaModels` is `{}` everywhere), so wiring them is a no-op until a host
 actually configures client-side models.
 
+**OpenCode measured (desktop, 2026-12-04):** the provider is selectable and a
+repo run completes (`input: 23440, output: 45`), but prefill on this hybrid
+model scales superlinearly — 4.0k tokens = 39 s, 12.3k ≈ 4 min, 23.4k ≈ 20 min
+— so it is a smoke test, not an interactive client. Two sizing rules learned:
+the model's real limit is 128k (`max_position_embeddings`), and OpenCode
+compacts *before* the first request when `context − output − 15 %` is under the
+system prompt, which fails on an empty session as `compaction.interrupted`.
+The engine also keeps decoding after its client aborts; `ttl = 300` plus
+`POST /api/models/unload/<id>` is what releases the card.
+
 **First client wired (desktop):** OpenCode. The gateway is declared as a
 `colibri` provider in `configurations/nixos/desktop/default.nix`
 (`my.homeManager.extraConfig.my.programs.opencode`), allow-listed through

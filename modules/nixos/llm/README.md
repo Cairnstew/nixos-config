@@ -72,6 +72,20 @@ my.programs.opencode = {
 A project `opencode.json` cannot whitelist it: OpenCode never lets a narrower
 config lift a broader provider deny.
 
+Size the prompt before blaming the model. The window has to cover the whole
+system prompt: this repo sends **23,440 tokens** (12,300 with no `AGENTS.md`),
+and OpenCode needs `context − output − 15 %` free or it compacts *before* the
+first request — which fails on an empty session as `compaction.interrupted`.
+
+That measurement is also the model's verdict: prefill scales superlinearly
+(4.0k = 39 s, 12.3k ≈ 4 min, 23.4k ≈ 20 min), so `lfm3-vl-2b` answers a
+gateway smoke test fine and is unusable as an interactive coding client. Use
+`opencode run --standalone` for that test — a plain `opencode run` restarts the
+shared service when the config changed and aborts whatever the session was
+doing. Cancel a stuck generation with
+`curl -X POST http://127.0.0.1:9292/api/models/unload/<id>`; the engine keeps
+decoding after its client disconnects and only unload stops it.
+
 ## Usage
 ```nix
 my.llm = {
