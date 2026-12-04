@@ -37,9 +37,10 @@ let
   colibriBackend = cfg.colibri.backend;
 
   # `coli` is a Python launcher; upstream wraps it with pythonEnv (torch et
-  # al). The serve path is stdlib-only, so plain python3 keeps the closure
-  # small. Generated as a file (not a heredoc) so the Nix string indentation
-  # cannot break the shell syntax.
+  # al). The serve path needs numpy + Pillow (image requests), not torch, so a
+  # two-package env keeps the closure small. Generated as a file (not a
+  # heredoc) so the Nix string indentation cannot break the shell syntax.
+  colibriPython = pkgs.python3.withPackages (ps: [ ps.numpy ps.pillow ]);
   colibriWrapper = pkgs.writeScript "coli" ''
     #!${pkgs.runtimeShell}
     export PYTHONPATH="@out@/lib/colibri"
@@ -47,7 +48,7 @@ let
       export LD_LIBRARY_PATH="${pkgs.vulkan-loader}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
       export COLI_VK_SHADERS="@out@/lib/colibri/shaders"
     ''}
-    exec ${pkgs.python3}/bin/python "@out@/lib/colibri/coli" "$@"
+    exec ${colibriPython}/bin/python "@out@/lib/colibri/coli" "$@"
   '';
 
   colibriPkg =
@@ -77,7 +78,7 @@ let
           test -x $out/lib/colibri/colibri
           test -x $out/lib/colibri/olmoe
           $out/bin/coli --version
-          PYTHONPATH=$out/lib/colibri ${pkgs.python3}/bin/python -c 'import openai_server'
+          PYTHONPATH=$out/lib/colibri ${colibriPython}/bin/python -c 'import openai_server, numpy, PIL'
           runHook postInstallCheck
         '';
 
