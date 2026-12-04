@@ -302,3 +302,31 @@ Rules:
   opencode-log boilerplate collapsing. The 2026-11-24 `pz-deploy-status`
   proposal covers deploy preflight, not log/engine forensics.
 - **NOT built this session** (proposal-only).
+
+## 2026-12-04 — a `nix develop`-free invocation path (and a `just check`) for Python devshell projects
+
+- **Idea**: when a project's devshell already materialises a stable interpreter
+  (`./.direnv/python`, a `bin/<tool>` wrapper, or a `.venv`), agent sessions
+  should call *that* for the hot loop (`pytest`, `python -m …`, lint) and reserve
+  `nix develop --command` for the one call that must prove the shell itself
+  works. Ship it as (a) a one-line "hot loop" note in the project README and
+  (b) a single `just check` recipe (compileall + the suite + the project's own
+  CLI smoke) so an edit batch is validated once instead of after every file.
+  A generic `devshell-run` shim is optional: it would resolve the same
+  `.direnv/python`/`bin/*` fallback, but the doc + recipe is the actual fix.
+- **Evidence**: this session (`ses_dbe8ca039ffen8eqe31OoZAA6h`) built a library
+  in an external flake project (`~/Projects/npl`, no direnv-driven shell active
+  in the tool's shell): **85 of 251 `shell` calls (34%)** were wrapped in
+  `nix develop --command …`, each paying a fresh devshell entry plus printing a
+  ~7-line banner; on top of that, the suite was re-run **26×** and
+  `jupyter nbconvert --execute` **22×**, and several batches were just
+  `compileall`/import checks. `./.direnv/python` and `bin/npl` existed the whole
+  time and were used only twice. Same session also proves a related trap: a
+  `PATH=<fakebin>:$PATH nix develop --command …` prefix **loses to the
+  devshell's own packages** (the fake `ssh` sat after `nix/store/…-openssh/bin`
+  in the resulting `PATH`, so a fake-SSH test silently ran the real client);
+  fake-binary tests must use absolute paths or run under `.direnv/python`
+  directly, where the prefix survives.
+- **NOT built this session** (proposal-only). Related but distinct from the
+  2026-10-23 `nix shell` re-entry proposal: that one is about ad-hoc tool
+  probes, this one is about a project devshell's per-command entry cost.
