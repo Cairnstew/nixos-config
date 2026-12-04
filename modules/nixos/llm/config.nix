@@ -29,11 +29,45 @@ let
 
   upstreamColibri = flake.inputs.colibri.packages.${system}.default;
 
+  # ── colibrì package ──────────────────────────────────────────────────────
+  # Upstream's derivation has no switch for the GPU backends, so `buildPhase`
+  # is replaced with the same `make install` plus VK=1/CUDA=1. Vulkan is
+  # dlopen'd at runtime (backend_vulkan.c), so the wrapper puts vulkan-loader
+  # on LD_LIBRARY_PATH; CUDA is linked by the Makefile with an absolute rpath.
+  colibriBackend = cfg.colibri.backend;
+
+  # `coli` is a Python launcher; upstream wraps it with pythonEnv (torch et
+  # al). The serve path is stdlib-only, so plain python3 keeps the closure
+  # small. Generated as a file (not a heredoc) so the Nix string indentation
+  # cannot break the shell syntax.
+  colibriWrapper = pkgs.writeScript "coli" ''
+    #!${pkgs.runtimeShell}
+    export PYTHONPATH="@out@/lib/colibri"
+    ${lib.optionalString (colibriBackend == "vulkan") ''
+      export LD_LIBRARY_PATH="${pkgs.vulkan-loader}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      export COLI_VK_SHADERS="@out@/lib/colibri/shaders"
+    ''}
+    exec ${pkgs.python3}/bin/python "@out@/lib/colibri/coli" "$@"
+  '';
+
   colibriPkg =
     if cfg.colibri.package != null
     then cfg.colibri.package
     else
-      upstreamColibri.overrideAttrs (_: {
+      upstreamColibri.overrideAttrs (old: {
+        nativeBuildInputs =
+          (old.nativeBuildInputs or [ ])
+          ++ lib.optionals (colibriBackend == "vulkan") [ pkgs.shaderc pkgs.vulkan-headers ];
+
+        buildPhase = ''
+          runHook preBuild
+          make -C c install ARCH=x86-64-v3 \
+            ${lib.optionalString (colibriBackend == "vulkan") "VK=1"} \
+            ${lib.optionalString (colibriBackend == "cuda") "CUDA=1"} \
+            DESTDIR=$out PREFIX= BINDIR=/bin LIBEXECDIR=/lib/colibri
+          runHook postBuild
+        '';
+
         # Upstream's own install check imports the gateway through `pythonEnv`,
         # which would drag torch back into the closure even with installPhase
         # replaced. Run the same checks against plain python3 instead.
@@ -56,15 +90,22 @@ let
           [ -e "$out/lib/colibri/v41_dsml.py" ] || install -m 644 c/v41_dsml.py "$out/lib/colibri/"
           [ -e "$out/lib/colibri/tools/iq3xxs_grid.json" ] || install -m 644 c/tools/iq3xxs_grid.json "$out/lib/colibri/tools/"
 
+          # Vulkan shaders are compiled but `make install` does not stage
+          # them; the engine loads them from COLI_VK_SHADERS at run time.
+          ${lib.optionalString (colibriBackend == "vulkan") ''
+            install -d "$out/lib/colibri/shaders"
+            install -m 644 c/shaders/*.spv "$out/lib/colibri/shaders/"
+          ''}
+
           # `coli` dispatches relative to its own directory.
           mv $out/bin/coli $out/lib/colibri/coli
           ln -s ../lib/colibri/colibri $out/bin/colibri
 
-          # Upstream wraps with pythonEnv (torch et al). The serve path is
-          # stdlib-only, so plain python3 is enough and keeps the closure small.
-          makeWrapper ${pkgs.python3}/bin/python $out/bin/coli \
-            --add-flags "$out/lib/colibri/coli" \
-            --set PYTHONPATH "$out/lib/colibri"
+          # Plain-python launcher (see colibriWrapper above). The script is a
+          # separate derivation, so `@out@` is the only way to point it at
+          # THIS output.
+          install -m 755 ${colibriWrapper} $out/bin/coli
+          substituteInPlace $out/bin/coli --replace-fail "@out@" "$out"
 
           runHook postInstall
         '';
@@ -140,6 +181,7 @@ let
       cmd = serveCmd name m;
       checkEndpoint = "/health";
       ttl = if m.ttl != null then m.ttl else cfg.gateway.defaultTtl;
+      env = lib.optional (colibriBackend == "vulkan") "COLI_VULKAN=1";
       capabilities =
         {
           "in" = m.capabilities.input;
@@ -252,6 +294,9 @@ in
                 serviceConfig = {
                   Type = "oneshot";
                   RemainAfterExit = true;
+                  # /mnt/data is `nofail`: without this a failed mount would let
+                  # the download land on the root filesystem instead.
+                  RequiresMountsFor = [ cfg.colibri.weightsDir ];
                   # Downloads are the point: no CPU quota, but do not let a stalled
                   # fetch time out mid-file.
                   TimeoutStartSec = "infinity";

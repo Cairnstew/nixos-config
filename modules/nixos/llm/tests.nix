@@ -32,13 +32,11 @@ in
       message = "my.llm.colibri.weightsDir must be an absolute path.";
     }
     {
-      # Phase 1 only builds the CPU engine. A GPU request would silently run on
-      # the CPU, which is worse than failing: say so instead.
-      assertion = lib.all (m: m.gpu == "cpu") models;
+      # Policy: weights never land on the root filesystem.
+      assertion = enabled == { } || lib.hasPrefix "/mnt/" cfg.colibri.weightsDir;
       message = ''
-        my.llm.models.colibri.*.gpu: only "cpu" is wired in this phase.
-        GPU builds (VK=1 / CUDA=1, plus a Vulkan loader on the wrapper rpath)
-        are phase 3b in modules/nixos/llm/PLAN.md.
+        my.llm.colibri.weightsDir must be under /mnt when a colibrì model is
+        enabled: one model is 1-500 GB and / is small.
       '';
     }
     {

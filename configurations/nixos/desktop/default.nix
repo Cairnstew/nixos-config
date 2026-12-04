@@ -1300,6 +1300,9 @@
     colibri = {
       enable = true;
       weightsDir = "/mnt/data/llm";
+      # Mesa/RADV on the RX 6600; the package is rebuilt with VK=1 and the
+      # wrapper carries the Vulkan loader.
+      backend = "vulkan";
     };
 
     # 1.1 GB head, 203 MB vision projector; CPU engine for now (phase 3b adds

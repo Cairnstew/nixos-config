@@ -125,13 +125,26 @@ in
         '';
       };
 
+      backend = mkOption {
+        type = types.enum [ "cpu" "vulkan" "cuda" ];
+        default = "cpu";
+        description = ''
+          Engine build: `vulkan` (any Vulkan 1.2 driver, e.g. Mesa/RADV),
+          `cuda` (NVIDIA), or `cpu`. Chosen per host — the package is rebuilt
+          with VK=1 / CUDA=1, and Vulkan is dlopen'd so the wrapper carries
+          vulkan-loader on LD_LIBRARY_PATH.
+        '';
+      };
+
       weightsDir = mkOption {
         type = types.str;
         default = "/var/lib/llm";
         description = ''
-          Root for downloaded/prepared weights. Must be on a data disk: a
-          single model ranges from ~1 GB to several hundred GB, so this never
-          goes into the Nix store.
+          Root for downloaded/prepared weights. Must be on a data disk (the
+          module asserts `/mnt/...` once a model is enabled): a single model
+          ranges from ~1 GB to several hundred GB, so this never goes into the
+          Nix store. The prepare unit is `RequiresMountsFor` this path, so an
+          unmounted `/mnt` fails the unit instead of filling `/`.
         '';
       };
     };
@@ -163,16 +176,6 @@ in
               type = types.nullOr types.int;
               default = null;
               description = "Idle unload seconds; null uses `gateway.defaultTtl`.";
-            };
-
-            gpu = mkOption {
-              type = types.enum [ "cpu" "vulkan" "cuda" ];
-              default = "cpu";
-              description = ''
-                Backend the engine runs on. Only `cpu` is wired in this phase:
-                the GPU builds need `VK=1`/`CUDA=1` plus a Vulkan loader on the
-                wrapper's rpath, tracked as phase 3b in ./PLAN.md.
-              '';
             };
 
             extraArgs = mkOption {
