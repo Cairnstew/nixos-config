@@ -175,6 +175,8 @@ let
     })
     stModels;
 
+  stDefaults = lib.filterAttrs (_: m: m.sillyTavern != null && m.sillyTavern.default) stModels;
+
   colibriGateway = mapAttrs'
     (name: m: nameValuePair m.id {
       name = m.id;
@@ -265,6 +267,16 @@ in
 
         # SillyTavern's generated catalog (empty when no model declares it).
         services.sillytavern-nixos.modelLayers.catalog = sillyTavernCatalog;
+
+        my.llm.hostDefaults.sillyTavern =
+          if stDefaults == { }
+          then null
+          else
+            let m = lib.head (lib.attrValues stDefaults);
+            in {
+              model = servedId m;
+              preset = m.sillyTavern.key;
+            };
       }
     )
 
@@ -324,6 +336,13 @@ in
           profiles = ollamaAliases;
           hooks.on_startup.profile = "llm-ollama";
         };
+      };
+
+      # Tailnet exposure: tailscale serve -> Caddy -> gateway, prefix stripped.
+      my.services.proxy.upstreams.llm = lib.mkIf cfg.gateway.exposeThroughProxy {
+        port = cfg.gateway.port;
+        path = cfg.gateway.proxyPath;
+        displayName = "LLM gateway";
       };
     })
   ];

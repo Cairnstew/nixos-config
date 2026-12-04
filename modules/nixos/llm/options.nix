@@ -93,6 +93,25 @@ in
         description = "Open `port` in the firewall.";
       };
 
+      exposeThroughProxy = mkOption {
+        type = types.bool;
+        default = false;
+        description = ''
+          Publish the gateway on the tailnet through `my.services.proxy`: a
+          Caddy `handle_path` at `proxyPath` (prefix stripped, so clients use
+          `https://<host>/llm/v1/...`), reachable over the tailnet HTTPS port
+          that `tailscale serve` already fronts. Access is gated by tailnet
+          ACLs only — the gateway is unauthenticated unless an API key is
+          added.
+        '';
+      };
+
+      proxyPath = mkOption {
+        type = types.str;
+        default = "/llm/";
+        description = "URL prefix used when `exposeThroughProxy` is on.";
+      };
+
       healthCheckTimeout = mkOption {
         type = types.int;
         default = 600;
@@ -242,6 +261,15 @@ in
                       default = { };
                       description = "`modelLayers` presets: openai, reasoning, sysprompt, context, instruct.";
                     };
+                    default = mkOption {
+                      type = types.bool;
+                      default = false;
+                      description = ''
+                        Use as SillyTavern's default model/preset. At most one
+                        model may set it; the host default is derived from it so
+                        the id is not repeated in a host config.
+                      '';
+                    };
                   };
                 });
                 default = null;
@@ -263,6 +291,18 @@ in
     # Derived, read-only: what the backend modules consume for THIS host.
     # `internal` keeps it out of the docs; consumers (and tests) read it
     # instead of re-deriving the host filter.
+    hostDefaults.sillyTavern = mkOption {
+      type = types.nullOr (types.submodule {
+        options = {
+          model = mkOption { type = types.str; description = "Ollama id to put in the connection profile."; };
+          preset = mkOption { type = types.str; description = "Generated preset name / catalog key."; };
+        };
+      });
+      readOnly = true;
+      internal = true;
+      description = "Computed: the registry model marked `sillyTavern.default` on this host.";
+    };
+
     hostModels.ollama = mkOption {
       type = types.attrsOf (types.submodule (import ../ollama/model-options.nix { inherit lib; }));
       readOnly = true;

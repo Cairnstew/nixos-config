@@ -25,14 +25,16 @@ Ollama's native `/api/*`; clients that need that wire protocol keep talking to
 | `my.llm.gateway.listenAddress` | `"127.0.0.1"` | Bind address |
 | `my.llm.gateway.defaultTtl` | `900` | Idle seconds before unload (`0` = never) |
 | `my.llm.gateway.healthCheckTimeout` | `600` | Cold-start budget |
+| `my.llm.gateway.exposeThroughProxy` | `false` | Publish on the tailnet at `https://<host>/llm/v1` via Caddy + tailscale serve |
+| `my.llm.gateway.proxyPath` | `"/llm/"` | Prefix used when exposed |
 | `my.llm.colibri.enable` | `false` | colibrì backend |
-| `my.llm.colibri.weightsDir` | `"/var/lib/llm"` | Weight root (data disk) |
+| `my.llm.colibri.weightsDir` | `"/var/lib/llm"` | Weight root (must be under `/mnt` once a model is enabled) |
+| `my.llm.colibri.backend` | `"cpu"` | `vulkan` / `cuda` engine build |
 | `my.llm.colibri.package` | flake input | Override the engine package |
 | `my.llm.models.colibri.<name>.enable` | `false` | Serve this model |
 | `my.llm.models.colibri.<name>.source` | — | `{ repo; revision; file; mmproj; }`, revision pinned to a commit |
 | `my.llm.models.colibri.<name>.ctx` | `null` | Context length |
 | `my.llm.models.colibri.<name>.ttl` | `null` | Per-model idle unload |
-| `my.llm.models.colibri.<name>.gpu` | `"cpu"` | `cpu` only in this phase (phase 3b adds Vulkan/CUDA) |
 | `my.llm.models.colibri.<name>.capabilities` | `{}` | Advertised on `GET /v1/models` |
 
 ## SillyTavern

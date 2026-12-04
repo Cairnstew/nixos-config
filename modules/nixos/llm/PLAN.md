@@ -147,7 +147,15 @@ call freed the VRAM; `/v1/models` lists 8 peer ids + 7 bare aliases
 (`lumimaid-8b` is routable but deduped from the listing because its bare id is
 the peer's own model id).
 
-### Phase 3b — colibrì GPU builds
+### Phase 3b — colibrì GPU builds (DONE for Vulkan)
+
+`backend = "vulkan"` builds with `VK=1`, installs the 72 `.spv` shaders and
+launches with `LD_LIBRARY_PATH` + `COLI_VK_SHADERS`; verified on desktop where
+the engine maps `libvulkan` and holds `/dev/dri/renderD128`
+(`[VK] ready: AMD Radeon RX 6600 XT (RADV NAVI23)`, dense chain on). `cuda` is
+wired (`CUDA=1`) but unbuilt: no host serves colibrì from an NVIDIA card yet.
+
+The original phase note:
 
 `VK=1` (desktop, RADV) / `CUDA=1` (server): override `buildPhase` too, add
 `shaderc`/`vulkan-headers` at build and `--prefix LD_LIBRARY_PATH` with the

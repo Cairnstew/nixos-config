@@ -1296,6 +1296,9 @@
   # is loopback-only on 9292 — 11434 belongs to Ollama (disabled on this host).
   my.llm = {
     gateway.enable = true;
+    # Reachable from the tailnet at https://<host>/llm/v1/ (Caddy, prefix
+    # stripped). No API key: tailnet ACLs are the boundary.
+    gateway.exposeThroughProxy = true;
 
     colibri = {
       enable = true;

@@ -10,13 +10,13 @@ let
   # Q6_K at the native 8192 with room for the KV cache.
   lumimaidContext = 8192;
 
-  # Default model selected in SillyTavern. One of the HuggingFace-pulled
-  # Personal Favorites: use the Ollama safeName (slashes normalised) that
-  # `my.services.ollama.models` and `modelLayers.catalog` both name, not the
-  # local `lumimaid-8b` alias. `defaultModelPreset` is the catalog key, which
-  # is also the generated Chat Completion preset name.
-  defaultModel = "hf.co-Lewdiculous-Lumimaid-v0.2-8B-GGUF-IQ-Imatrix-Q6_K-imat";
-  defaultModelPreset = "lumimaid-v2-8b";
+  # Default model selected in SillyTavern, derived from the registry: the
+  # model whose `sillyTavern.default = true` (modules/nixos/llm/catalog.nix).
+  # `model` is the Ollama safeName consumers send; `preset` is the catalog key,
+  # which is also the generated Chat Completion preset name.
+  stDefault = config.my.llm.hostDefaults.sillyTavern;
+  defaultModel = stDefault.model;
+  defaultModelPreset = stDefault.preset;
 
 in
 {
@@ -711,6 +711,9 @@ in
   # a model by id instead of a port. Ollama models are proxy-only entries (it
   # owns loading/keep_alive); the port must stay off 8000 (SillyTavern).
   my.llm.gateway.enable = true;
+  # Reachable from the tailnet at https://<host>/llm/v1/ (Caddy, prefix
+  # stripped). No API key: tailnet ACLs are the boundary.
+  my.llm.gateway.exposeThroughProxy = true;
 
   # ── RisuAI (LLM Roleplay Frontend) — dormant 2026-09-01 ────────────────
   # Still off because my.profiles.ai stays off (Ollama itself is back up).

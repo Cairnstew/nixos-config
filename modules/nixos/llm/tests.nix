@@ -56,6 +56,18 @@ in
     }
     {
       assertion =
+        let
+          st = lib.filterAttrs (_: m: m.sillyTavern != null) cfg.models.ollama;
+          defaults = lib.filterAttrs (_: m: m.sillyTavern.default) st;
+        in
+        st == { } || lib.length (lib.attrValues defaults) == 1;
+      message = ''
+        exactly one my.llm.models.ollama.*.sillyTavern.default must be set:
+        SillyTavern's default model/preset is derived from it.
+      '';
+    }
+    {
+      assertion =
         let keys = map (m: m.sillyTavern.key) (lib.filter (m: m.sillyTavern != null) (lib.attrValues cfg.models.ollama));
         in lib.length keys == lib.length (lib.unique keys);
       message = ''

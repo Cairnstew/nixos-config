@@ -157,6 +157,7 @@ in
       name = "Lumimaid v0.2 8B (Llama 3.1)";
       sillyTavern = {
         key = "lumimaid-v2-8b";
+        default = true;
         presets.openai = rpOpenai { temperature = 0.8; };
       };
       numCtx = 8192;
