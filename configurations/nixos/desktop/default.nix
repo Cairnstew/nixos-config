@@ -263,12 +263,12 @@
     wallpapers = {
       span = {
         enable = true;
-        # 7680x4320 "Vector Forest with Sunset" panorama, split into per-output
+        # 7680x4320 "Horrific Darkness" (backiee 191596), split into per-output
         # PNG crops by `wallpapers.span` (canvas is 4960x1920 for this layout).
         # backiee serves the original to curl; no special UA/Referer needed.
         source = pkgs.fetchurl {
-          url = "https://backiee.com/static/wallpapers/7680x4320/198927.jpg";
-          hash = "sha256-tdy7XlZ4scfjSzSidN74RhduNqGbLYDdXq+Rs3uwvFg=";
+          url = "https://backiee.com/static/wallpapers/7680x4320/191596.jpg";
+          hash = "sha256-KOcfNBTuKUg2RKGRpMKe+FG2EY7noyHAEQyIBHeEgGY=";
         };
         fit = "cover";
       };
