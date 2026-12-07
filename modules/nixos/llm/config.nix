@@ -231,13 +231,22 @@ let
     fetch() {
       url="$1"
       out="$2"
-      if [ -s "$out" ]; then
+      if [ -s "$out" ] && [ -e "$out.complete" ]; then
         echo "colibrì/${name}: $(basename "$out") already present"
         return 0
       fi
+      # A previous run may have left the final path without the marker: either
+      # an interrupted direct download (old layout) or a file copied in by hand.
+      # Resume it rather than treating "non-empty" as "complete" — importing a
+      # truncated GGUF is exactly the failure this guard exists to prevent.
+      if [ -s "$out" ] && [ ! -e "$out.part" ]; then
+        ${pkgs.coreutils}/bin/mv -f "$out" "$out.part"
+      fi
       echo "colibrì/${name}: fetching $url"
       ${pkgs.curl}/bin/curl --fail --location --retry 5 --retry-delay 2 \
-        --continue-at - --output "$out" "$url"
+        --continue-at - --output "$out.part" "$url"
+      ${pkgs.coreutils}/bin/mv -f "$out.part" "$out"
+      ${pkgs.coreutils}/bin/touch "$out.complete"
     }
 
     fetch ${escapeShellArg (hfUrl m.source m.source.file)} "$root/${m.source.file}"

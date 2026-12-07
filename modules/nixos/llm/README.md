@@ -61,10 +61,13 @@ my.programs.opencode = {
     settings = {
       baseURL = "http://127.0.0.1:9292/v1";
       apiKey = "local";            # the gateway is unauthenticated
-      headerTimeout = false;       # a cold 2B prefill exceeds 5 minutes
+      headerTimeout = false;       # a cold start + prefill exceeds 5 minutes
       chunkTimeout = false;
     };
-    models."lfm3-vl-2b".capabilities.tools = false;
+    models."qwen3-coder-30b-a3b" = {
+      capabilities.tools = true;
+      limit = { context = 65536; output = 8192; };
+    };
   };
 };
 ```
@@ -77,12 +80,16 @@ system prompt: this repo sends **23,440 tokens** (12,300 with no `AGENTS.md`),
 and OpenCode needs `context − output − 15 %` free or it compacts *before* the
 first request — which fails on an empty session as `compaction.interrupted`.
 
-That measurement is also the model's verdict: prefill scales superlinearly
-(4.0k = 39 s, 12.3k ≈ 4 min, 23.4k ≈ 20 min), so `lfm3-vl-2b` answers a
-gateway smoke test fine and is unusable as an interactive coding client. Use
-`opencode run --standalone` for that test — a plain `opencode run` restarts the
-shared service when the config changed and aborts whatever the session was
-doing. Cancel a stuck generation with
+The current model is **Qwen3-Coder-30B-A3B** (`UD-Q3_K_XL`, 13.8 GB): 48
+attention layers, 128 experts top-8, 3B active, no thinking, Apache-2.0. It
+replaced the LFM3-VL-2B pilot on 2026-12-07 — the 2B decoded fine (~29 tok/s)
+but prefilled at ~100 tok/s, so 4k tokens took 39 s and a 23k-token prompt
+never became usable. A 3B-active MoE prefills roughly an order of magnitude
+faster, which is what makes the gateway viable inside OpenCode.
+
+Use `opencode run --standalone` for a client test — a plain `opencode run`
+restarts the shared service when the config changed and aborts whatever the
+session was doing. Cancel a stuck generation with
 `curl -X POST http://127.0.0.1:9292/api/models/unload/<id>`; the engine keeps
 decoding after its client disconnects and only unload stops it.
 
@@ -96,16 +103,15 @@ my.llm = {
     weightsDir = "/mnt/data/llm";
   };
 
-  models.colibri."lfm3-vl-2b" = {
+  models.colibri."qwen3-coder-30b-a3b" = {
     enable = true;
     source = {
-      repo = "LiquidAI/LFM3-VL-2B-GGUF";
-      revision = "1add221a5ea6c047fcf1eaaf2d247939d7cf8849";
-      file = "LFM3-VL-2B-Q4_K_M.gguf";
-      mmproj = "mmproj-LFM3-VL-2B-Q8_0.gguf";
+      repo = "unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF";
+      revision = "b17cb02dd882d5b6ab62fc777ad2995f19668350";
+      file = "Qwen3-Coder-30B-A3B-Instruct-UD-Q3_K_XL.gguf";
     };
-    ctx = 32768;
-    capabilities = { input = [ "text" "image" ]; tools = true; context = 32768; };
+    ctx = 65536;
+    capabilities = { tools = true; context = 65536; };
   };
 };
 ```
@@ -116,17 +122,17 @@ Then:
 curl -s http://127.0.0.1:9292/v1/models | jq '.data[].id'
 curl -s http://127.0.0.1:9292/v1/chat/completions \
   -H 'content-type: application/json' \
-  -d '{"model":"lfm3-vl-2b","messages":[{"role":"user","content":"hi"}]}'
+  -d '{"model":"qwen3-coder-30b-a3b","messages":[{"role":"user","content":"hi"}]}'
 
-curl -X POST http://127.0.0.1:9292/api/models/unload/lfm3-vl-2b   # force unload
-curl -s http://127.0.0.1:9292/running                             # what is loaded
+curl -X POST http://127.0.0.1:9292/api/models/unload/qwen3-coder-30b-a3b   # force unload
+curl -s http://127.0.0.1:9292/running                                      # what is loaded
 ```
 
 ## Gateway ids
 
 | Backend | Listed id | What to send |
 |---|---|---|
-| colibrì | `<id>` (e.g. `lfm3-vl-2b`) | the listed id; the gateway starts/stops the engine |
+| colibrì | `<id>` (e.g. `qwen3-coder-30b-a3b`) | the listed id; the gateway starts/stops the engine |
 | Ollama | `ollama/<ollama id>` and the bare safeName | the bare safeName (`hf.co-Lewdiculous-…`) — same id consumers already use |
 
 Ollama is wired as a llama-swap **peer**, not as model entries: every model
@@ -165,5 +171,5 @@ warrants re-reading its `flake.nix` `installPhase` — see `modules/AGENT.md` §
 ## Tests
 
 `tests.nix` asserts: a model cannot be enabled without `colibri.enable`; ids are
-unique; `source.revision` is pinned; `weightsDir` is absolute; `gpu` is `cpu`
-(this phase); the gateway port does not collide with Ollama's.
+unique; `source.revision` is pinned; `weightsDir` is absolute and under `/mnt`
+once a model is enabled; the gateway port does not collide with Ollama's.

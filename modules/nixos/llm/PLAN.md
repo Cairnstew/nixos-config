@@ -115,6 +115,39 @@ my-llm-colibri-lfm3-vl-2b`; `curl /v1/models`; a chat completion; `POST
   `state: ready`; `POST /api/models/unload/lfm3-vl-2b` returned `OK` and
   `/running` was empty afterwards.
 
+### Phase 1b — the pilot is replaced by Qwen3-Coder-30B-A3B (2026-12-07)
+
+The pipeline worked; the pilot model did not. LFM3-VL-2B decoded at a usable
+~29 tok/s but prefilled at ~100 tok/s, so a 4k-token prompt took 39 s and
+OpenCode's ~23k-token system prompt was never usable. It was disabled on
+2026-12-04, which left the gateway with an empty model list — the reason the
+whole feature looked broken.
+
+Desktop now serves **Qwen3-Coder-30B-A3B** (`unsloth/...-GGUF`,
+`UD-Q3_K_XL`, 13.8 GB, Apache-2.0): a 3B-active MoE that prefills roughly an
+order of magnitude faster, with native XML tool calls. Weights stay on
+`/mnt/data/llm` (the RX 6600 XT has 8 GB, so `--ctx 65536` is the ceiling: the
+float16 KV cache alone costs ~5.25 GiB there), and OpenCode's provider points
+at `colibri/qwen3-coder-30b-a3b`.
+
+Two fixes landed with it:
+
+- The download now writes `*.part` and renames on success, with a `.complete`
+  marker. Before, an interrupted `curl` left a **non-empty** file that the next
+  run treated as present and then imported as a truncated GGUF.
+- `capabilities.tools = true` on both the model entry and the OpenCode
+  provider (the engine renders the checkpoint's own XML tool template).
+
+**Measured on desktop (2026-12-07, 5600X / 31 GB / RX 6600 XT 8 GB, weights on
+the SATA SSD):** ~20 tok/s decode warm, ~27 tok/s on a 4k-token first pass, and
+a repeated prefix is instant because the engine caches up to 4 GiB of prompt by
+content — which matters for OpenCode's ~23k system prompt. The Vulkan path is
+**slower here**, not faster: the 8 GB card leaves the expert tier ~2k of 6144
+experts and upstream's own fitter assumes ~5 GB of experts plus the dense chain,
+which this host cannot give while the desktop runs (measured: GPU 6.3 s of device
+time vs 1.4 s on the CPU, "0% of device time hidden"). So the host keeps the
+Vulkan build but passes `--gpu none`; switch it back on with `extraArgs = []`
+after freeing VRAM (e.g. no desktop session) if that ever beats the CPU.
 
 ### Phase 2 — registry skeleton (DONE for Ollama)
 

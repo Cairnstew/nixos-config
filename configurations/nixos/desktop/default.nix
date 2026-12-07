@@ -1308,30 +1308,39 @@
       backend = "vulkan";
     };
 
-    # 1.1 GB head, 203 MB vision projector; CPU engine for now (phase 3b adds
-    # the RX 6600 via a VK=1 build).
-    models.colibri."lfm3-vl-2b" = {
-      # Disabled 2026-12-04: kept as the gateway/registry pilot, but it is not
-      # a usable client (see modules/nixos/llm/PLAN.md — 23.4k-token prompts
-      # take ~20 minutes here). With no enabled model the gateway has nothing
-      # to start, so nothing can pull the weights into VRAM.
-      enable = false;
+    # Qwen3-Coder-30B-A3B (Apache-2.0): 30B MoE with 3B active, code and tool
+    # calls. Replaces the LFM3-VL-2B pilot (2026-12-07): the 2B decoded at a
+    # usable ~29 tok/s but prefilled at only ~100 tok/s, so a 4k-token prompt
+    # took 39 s here and OpenCode's ~23k system prompt never became usable.
+    # UD-Q3_K_XL is 13.8 GB on disk and upstream measures ~29 tok/s decode on a
+    # 16-thread CPU; a 3B-active MoE also prefills an order of magnitude faster.
+    models.colibri."qwen3-coder-30b-a3b" = {
+      enable = true;
       source = {
-        repo = "LiquidAI/LFM3-VL-2B-GGUF";
-        revision = "1add221a5ea6c047fcf1eaaf2d247939d7cf8849";
-        file = "LFM3-VL-2B-Q4_K_M.gguf";
-        mmproj = "mmproj-LFM3-VL-2B-Q8_0.gguf";
+        repo = "unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF";
+        revision = "b17cb02dd882d5b6ab62fc777ad2995f19668350";
+        file = "Qwen3-Coder-30B-A3B-Instruct-UD-Q3_K_XL.gguf";
       };
-      # LFM3-VL-2B declares max_position_embeddings 128000; 32k was a
-      # self-imposed ceiling that left OpenCode's prompt budget below this
-      # repo's system prompt, so it compacted before the first request.
+      # The checkpoint supports 256k, but the float16 KV cache costs ~5.25 GiB
+      # at 64k (upstream docs, docs/qwen36.md) and the RX 6600 has 8 GB. 64k is
+      # the smallest window that still leaves room after OpenCode's ~23k-token
+      # prompt plus an 8k output budget.
       ctx = 65536;
-      # Idle unload. The engine also keeps decoding a request after its
-      # client gives up, so a shorter TTL releases the card sooner once that
-      # work finally stops (and `api/models/unload/<id>` stops it now).
+      # Run the engine on the CPU even though the package is a Vulkan build.
+      # Measured on this host (2026-12-07): the 8 GB card leaves the expert tier
+      # ~2k of 6144 experts and, with the dense chain off, the GPU turn took
+      # 6.3 s where the CPU took 1.4 s (VK reports "0% of device time hidden").
+      # `--gpu none` beats COLI_VULKAN=1, and the CPU path holds the experts in
+      # the 31 GB of RAM far better than the card does.
+      extraArgs = [ "--gpu" "none" ];
+      # Idle unload. The engine also keeps decoding a request after its client
+      # gives up, so a shorter TTL releases the card sooner once that work
+      # finally stops (and `api/models/unload/<id>` stops it now).
       ttl = 300;
       capabilities = {
-        input = [ "text" "image" ];
+        # Text only: the GGUF is the text checkpoint, no vision projector.
+        input = [ "text" ];
+        output = [ "text" ];
         tools = true;
         context = 65536;
       };
@@ -1453,14 +1462,14 @@
       };
 
       # Local LLM gateway (`my.llm.gateway`) as an opencode provider, so the
-      # models declared in modules/nixos/llm/catalog.nix are pickable under
-      # /models. Two things the gateway needs and the defaults do not give it:
+      # models declared under `my.llm.models` are pickable under /models. Two
+      # things the gateway needs and the defaults do not give it:
       #  - the repo policy denies every provider except an explicit allow-list
       #    (modules/nixos/homeManager/config.nix), and a project config cannot
       #    lift a global deny, so `colibri` is appended here;
-      #  - opencode's default 5-minute header timeout is shorter than the 2B
-      #    model needs to prefill a ~12k-token system prompt on this GPU
-      #    (~100 tok/s), so both timeouts are disabled.
+      #  - opencode's default 5-minute header timeout can still be short for a
+      #    cold start plus a ~23k-token prefill on this GPU, so both timeouts
+      #    are disabled.
       opencode = {
         # Appended after the generated deny-all + allow-list, so it does not
         # have to repeat the providers the host already allows.
@@ -1477,14 +1486,13 @@
             headerTimeout = false;
             chunkTimeout = false;
           };
-          models."lfm3-vl-2b" = {
-            name = "LFM3-VL 2B (local)";
-            # No tool schemas: they cost prompt tokens this model cannot
-            # afford, and the gateway's client is a smoke test, not an agent.
-            capabilities.tools = false;
+          models."qwen3-coder-30b-a3b" = {
+            name = "Qwen3-Coder 30B (local)";
+            # The engine renders the checkpoint's own XML tool template.
+            capabilities.tools = true;
             limit = {
               context = 65536;
-              output = 4096;
+              output = 8192;
             };
           };
         };
