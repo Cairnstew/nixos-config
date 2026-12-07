@@ -423,3 +423,14 @@ now, never aspirational. Record each applied change in the RUN LOG below.
   (resetting between sessions, `OPENCODE_SESSION_ID` accepted); `agents/build.md`
   gained the engineering standard (§9.2 pointer) and corrected guards/lens text.
   GOTCHAS.md carries the behavioural trap + fixes.
+
+### 2026-12-07 — the "2.3.0 waits for the nixpkgs bump" note is stale
+- Lesson: the V2 migration section says the 2.3.0 binary "waits for the
+  nixpkgs bump (HEAD had 2.2.6 on 2026-11-14)" (`AGENT.md:379`), which reads as
+  "the pinned package is still 2.2.6" and invites a manual src/node_modules
+  hash override. It is done: `/etc/profiles/per-user/seanc/bin/opencode`
+  resolves to `/nix/store/yjh711a620yrd5783z03nkmn7p06l58d-opencode-wrapped-2.3.0`
+  and `opencode --version` prints 2.3.0 (system-728, built 2026-12-05).
+- Fix (append-only note; the section itself is historical): start the opencode
+  bump checklist from "2.3.0 is live, upstream latest is 2.4.5" and do not
+  re-pin a local override for 2.3.0.
