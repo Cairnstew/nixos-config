@@ -184,7 +184,7 @@ let
       cmd = serveCmd name m;
       checkEndpoint = "/health";
       ttl = if m.ttl != null then m.ttl else cfg.gateway.defaultTtl;
-      env = lib.optional (colibriBackend == "vulkan") "COLI_VULKAN=1";
+      env = lib.optional (colibriBackend == "vulkan") "COLI_VULKAN=1" ++ m.env;
       capabilities =
         {
           "in" = m.capabilities.input;

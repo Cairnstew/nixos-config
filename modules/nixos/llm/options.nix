@@ -203,6 +203,19 @@ in
               description = "Extra arguments appended to `coli serve`.";
             };
 
+            env = mkOption {
+              type = types.listOf types.str;
+              default = [ ];
+              example = [ "COLI_VK_DENSE=0" "COLI_VK_TIER_GB=5" ];
+              description = ''
+                Extra environment variables for this model's engine process
+                (`NAME=value`). Merged after the backend's own variables, so a
+                per-model tuning knob cannot drop `COLI_VULKAN=1`. The engine's
+                memory policy (tier budget, dense chain, host pool) is only
+                reachable through environment variables, not flags.
+              '';
+            };
+
             capabilities = mkOption {
               type = types.submodule capabilitiesModule;
               default = { };

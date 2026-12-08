@@ -35,6 +35,7 @@ Ollama's native `/api/*`; clients that need that wire protocol keep talking to
 | `my.llm.models.colibri.<name>.source` | — | `{ repo; revision; file; mmproj; }`, revision pinned to a commit |
 | `my.llm.models.colibri.<name>.ctx` | `null` | Context length |
 | `my.llm.models.colibri.<name>.ttl` | `null` | Per-model idle unload |
+| `my.llm.models.colibri.<name>.env` | `[]` | Extra `NAME=value` env for the engine (memory policy knobs live here) |
 | `my.llm.models.colibri.<name>.capabilities` | `{}` | Advertised on `GET /v1/models` |
 
 ## SillyTavern

@@ -1326,13 +1326,23 @@
       # the smallest window that still leaves room after OpenCode's ~23k-token
       # prompt plus an 8k output budget.
       ctx = 65536;
-      # Run the engine on the CPU even though the package is a Vulkan build.
-      # Measured on this host (2026-12-07): the 8 GB card leaves the expert tier
-      # ~2k of 6144 experts and, with the dense chain off, the GPU turn took
-      # 6.3 s where the CPU took 1.4 s (VK reports "0% of device time hidden").
-      # `--gpu none` beats COLI_VULKAN=1, and the CPU path holds the experts in
-      # the 31 GB of RAM far better than the card does.
-      extraArgs = [ "--gpu" "none" ];
+      # Use the GPU, on the only split that fits this 8 GB card. Measured
+      # 2026-12-08: the default Vulkan path reserves ~5 GiB for the dense chain
+      # and leaves the expert tier 0 bytes, so the trunk stays on the CPU
+      # (`COLI_VK_DENSE=0`), the chain is off, and the mapped window is small
+      # enough that the tier keeps ~4.4 GiB = ~2.2k of 6144 experts. The PCIe
+      # host pool is off: it was the slowest part of the turn.
+      #
+      # Numbers on this host: GPU decode ~13 tok/s vs ~20 on the CPU, but a 4k
+      # first pass 127 s vs 146 s. Drop these variables (or set
+      # `extraArgs = [ "--gpu" "none" ]`) if decode matters more than prefill.
+      env = [
+        "COLI_VK_DENSE=0"
+        "COLI_VK_CHAIN=0"
+        "COLI_VK_WINDOW_ASK_MB=512"
+        "COLI_VK_TIER_GB=5"
+        "COLI_VK_TIER_HOST=0"
+      ];
       # Idle unload. The engine also keeps decoding a request after its client
       # gives up, so a shorter TTL releases the card sooner once that work
       # finally stops (and `api/models/unload/<id>` stops it now).

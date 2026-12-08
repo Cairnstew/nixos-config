@@ -138,16 +138,18 @@ Two fixes landed with it:
 - `capabilities.tools = true` on both the model entry and the OpenCode
   provider (the engine renders the checkpoint's own XML tool template).
 
-**Measured on desktop (2026-12-07, 5600X / 31 GB / RX 6600 XT 8 GB, weights on
-the SATA SSD):** ~20 tok/s decode warm, ~27 tok/s on a 4k-token first pass, and
-a repeated prefix is instant because the engine caches up to 4 GiB of prompt by
-content — which matters for OpenCode's ~23k system prompt. The Vulkan path is
-**slower here**, not faster: the 8 GB card leaves the expert tier ~2k of 6144
-experts and upstream's own fitter assumes ~5 GB of experts plus the dense chain,
-which this host cannot give while the desktop runs (measured: GPU 6.3 s of device
-time vs 1.4 s on the CPU, "0% of device time hidden"). So the host keeps the
-Vulkan build but passes `--gpu none`; switch it back on with `extraArgs = []`
-after freeing VRAM (e.g. no desktop session) if that ever beats the CPU.
+**Measured on desktop (2026-12-07/08, 5600X / 31 GB / RX 6600 XT 8 GB, weights on
+the SATA SSD):** ~20 tok/s decode warm on the CPU, ~27 tok/s on a 4k-token first
+pass, and a repeated prefix is instant because the engine caches up to 4 GiB of
+prompt by content — which matters for OpenCode's ~23k system prompt.
+
+The GPU is enabled through per-model `env` (see `my.llm.models.colibri.*.env`),
+not flags: upstream's default Vulkan path reserves ~5 GiB for the dense chain
+and leaves the tier 0 bytes on an 8 GB card, so desktop sets `COLI_VK_DENSE=0`,
+`COLI_VK_CHAIN=0`, `COLI_VK_WINDOW_ASK_MB=512`, `COLI_VK_TIER_GB=5` and
+`COLI_VK_TIER_HOST=0`. That buys a ~4.4 GiB tier (~2.2k of 6144 experts):
+**prefill 127 s vs 146 s, decode ~13 tok/s vs ~20 on the CPU**. Set
+`extraArgs = [ "--gpu" "none" ]` to go back to the CPU when decode matters more.
 
 ### Phase 2 — registry skeleton (DONE for Ollama)
 
