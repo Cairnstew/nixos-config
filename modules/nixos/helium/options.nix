@@ -1,0 +1,102 @@
+# modules/nixos/helium/options.nix
+# System-level defaults for the Helium browser (and, because the directory is
+# shared, for any other Chromium-family browser installed on the host).
+#
+# Why this is a NixOS module and not part of modules/home/helium: Helium only
+# reads policies from /etc/chromium/policies/{managed,recommended} — verified
+# with strace (it never opens a path under $XDG_CONFIG_HOME) — and a Home
+# Manager module cannot write /etc.
+{ config, lib, ... }:
+let
+  inherit (lib) mkOption types;
+in
+{
+  options.my.programs.helium = {
+    policies = mkOption {
+      type = types.attrsOf types.anything;
+      default = { };
+      example = lib.literalExpression ''
+        {
+          "BrowserSignin" = 0;
+          "SyncDisabled" = true;
+          "SafeBrowsingProtectionLevel" = 1;
+        }
+      '';
+      description = ''
+        Chrome Enterprise policies **locked** for the user, written to
+        `/etc/chromium/policies/managed/helium.json`.
+
+        These cannot be overridden from the browser UI. Prefer
+        {option}`my.programs.helium.recommendedPolicies` for ordinary defaults.
+        Policy list: <https://chromeenterprise.google/policies/>.
+      '';
+    };
+
+    recommendedPolicies = mkOption {
+      type = types.attrsOf types.anything;
+      default = { };
+      example = lib.literalExpression ''
+        {
+          "BackgroundModeEnabled" = false;
+          "DnsOverHttpsMode" = "automatic";
+        }
+      '';
+      description = ''
+        Policies written to `/etc/chromium/policies/recommended/helium.json`.
+        They act as defaults the user can still change in the browser.
+      '';
+    };
+
+    extensions = mkOption {
+      type = types.listOf types.str;
+      default = [ ];
+      example = lib.literalExpression ''[ "aeblfdkhhhdcdjpifhhbdiojplfjncoa" ]'';
+      description = ''
+        Chrome Web Store extension IDs force-installed through the
+        `ExtensionSettings` policy (Helium proxies installs via its own
+        extension service). The ID is the 32-character `[a-p]` string in the
+        extension's store URL.
+      '';
+    };
+
+    homepage = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "https://nixos.org";
+      description = ''
+        Home button target (`HomepageLocation`, plus `ShowHomeButton`), as a
+        recommended policy. Leave unset to keep Helium's new-tab page.
+      '';
+    };
+
+    defaultSearch = mkOption {
+      type = types.nullOr (
+        types.enum [
+          "duckduckgo"
+          "startpage"
+          "brave"
+          "kagi"
+          "google"
+          "ecosia"
+          "qwant"
+        ]
+      );
+      default = null;
+      description = ''
+        Default search engine, applied as recommended `DefaultSearchProvider*`
+        policies. For an engine not listed here, set the
+        `DefaultSearchProvider*` policies yourself via
+        {option}`my.programs.helium.recommendedPolicies`.
+      '';
+    };
+
+    bookmarksBar = mkOption {
+      type = types.nullOr types.bool;
+      default = null;
+      description = ''
+        Whether the bookmarks bar is shown (`BookmarkBarEnabled`), as a
+        recommended policy.
+      '';
+    };
+  };
+}

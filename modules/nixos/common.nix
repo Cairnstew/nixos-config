@@ -40,6 +40,9 @@ in
     ./hyprland
     ./monitors
     ./mouse
+    # System-level browser policies (Chromium dir shared by Chromium/Helium/…);
+    # the browser itself is installed by the home module.
+    ./helium
 
     # ── Virtualization ─────────────────────────────────────────────────────
     ./docker

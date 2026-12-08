@@ -1,11 +1,14 @@
 # modules/home/helium/options.nix
-# Option surface for the Helium browser (Chromium, ungoogled-based).
+# User-level option surface for the Helium browser (Chromium, ungoogled-based).
 #
 # The package comes from the pinned `helium` flake input, not from this repo:
 # that flake repackages imputnet's prebuilt .deb and its CI bumps version +
 # source hash daily. Our pin is refreshed by `nix run .#update` and the weekly
 # update-flake workflow (it is listed in primary-inputs), so no version or hash
 # is ever maintained here.
+#
+# Policies, extensions and search/homepage defaults live in the NixOS module
+# (modules/nixos/helium) — Helium only reads /etc/chromium/policies.
 { flake, lib, pkgs, ... }:
 let
   inherit (lib) literalExpression mkOption types;
@@ -33,34 +36,15 @@ in
     flags = mkOption {
       type = types.listOf types.str;
       default = [ ];
-      example = literalExpression ''[ "--enable-features=TouchpadOverscrollHistoryNavigation" ]'';
+      example = literalExpression ''[ "--password-store=gnome-libsecret" ]'';
       description = ''
         Command-line flags baked into the browser wrapper (always applied).
-        Prefer this over `~/.config/helium-browser-flags.conf`, which is not
-        managed by Nix.
-      '';
-    };
+        Prefer this over `~/.config/helium-flags.conf`, which is not managed by
+        Nix.
 
-    policies = mkOption {
-      type = types.attrs;
-      default = { };
-      example = literalExpression ''{ PasswordManagerEnabled = false; }'';
-      description = ''
-        Chrome Enterprise policies, written to
-        `~/.config/helium/policies/managed/nixos.json`.
-        Policy list: <https://chromeenterprise.google/policies/>.
-      '';
-    };
-
-    extensions = mkOption {
-      type = types.listOf types.str;
-      default = [ ];
-      example = literalExpression ''[ "aeblfdkhhhdcdjpifhhbdiojplfjncoa" ]'';
-      description = ''
-        Chrome Web Store extension IDs to force-install through the
-        `ExtensionSettings` policy (e.g. the 1Password extension
-        `aeblfdkhhhdcdjpifhhbdiojplfjncoa`). Merged with any
-        `ExtensionSettings` supplied via `my.programs.helium.policies`.
+        Useful values: `--password-store=gnome-libsecret` (encrypt cookies with
+        the desktop keyring; needs `services.gnome.gnome-keyring`),
+        `--enable-features=TouchpadOverscrollHistoryNavigation`.
       '';
     };
 

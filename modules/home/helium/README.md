@@ -5,49 +5,64 @@ dependencies, bundled ad/tracker blocking, and a deliberately minimal UI.
 Packaged from the prebuilt upstream `.deb` by the pinned `helium` flake input —
 **this repo carries no version or hash**, so upgrades are a flake-input bump.
 
-## Options
+Two modules, by necessity:
+
+| Layer | Module | Owns |
+|---|---|---|
+| User | `modules/home/helium` | `enable`, `package`, `flags`, `defaultBrowser` |
+| System | `modules/nixos/helium` | `policies`, `recommendedPolicies`, `extensions`, `homepage`, `defaultSearch`, `bookmarksBar` |
+
+## Options (home)
 
 | Option | Default | Description |
 |--------|---------|-------------|
 | `my.programs.helium.enable` | `false` | Install Helium |
 | `my.programs.helium.package` | `flake.inputs.helium.packages.${system}.helium` | Package to install |
 | `my.programs.helium.flags` | `[]` | Flags baked into the wrapper |
-| `my.programs.helium.policies` | `{}` | Chrome Enterprise policies → `~/.config/helium/policies/managed/nixos.json` |
-| `my.programs.helium.extensions` | `[]` | Chrome Web Store IDs force-installed via `ExtensionSettings` |
 | `my.programs.helium.defaultBrowser` | `false` | Handle `http(s)`/HTML (mkForce over `my.system.userDefaults`) |
+
+Policies and extensions are declared on the **system** side — see
+`modules/nixos/helium/README.md`; Helium ignores user-level policy files.
 
 ## Usage
 
 ```nix
+# system
 my.programs.helium = {
-  enable = true;
-  flags = [ "--enable-features=TouchpadOverscrollHistoryNavigation" ];
+  defaultSearch = "duckduckgo";
+  bookmarksBar = false;
   extensions = [ "aeblfdkhhhdcdjpifhhbdiojplfjncoa" ]; # 1Password
 };
+
+# home
+my.programs.helium = {
+  enable = true;
+  flags = [ "--password-store=gnome-libsecret" ]; # desktop keyring
+};
 ```
+
+## Appearance (UI-only)
+
+Helium's own settings are profile prefs, not policies, and it does not read
+`/etc/chromium/initial_preferences`, so they cannot be seeded declaratively.
+Set them once in `helium://settings → Appearance`:
+
+`helium.browser.layout` (`0` classic / `1` compact / `2` vertical), `zen_mode`,
+`zen_mode_*_pinned`, `ui_density`, `minimal_location_bar`,
+`centered_location_bar`, `rounded_frame`, `show_*` buttons, `mru_tab_cycling`.
 
 ## Upgrades (automatic)
 
 `helium` is in `nixos-unified.primary-inputs`
-(`modules/flake-parts/nixos-flake.nix`), so:
-
-- `nix run .#update` / `just update` bumps the pin, and
-- `.github/workflows/update-flake.yml` does the same weekly (PR + CI).
-
-The upstream flake's own daily CI rewrites `version` + `sha256` in its
-`helium.nix` whenever imputnet publishes a release, so the only moving part
-here is `flake.lock`. Build/run the pinned package directly with
-`nix build .#helium` or `nix run .#helium`.
+(`modules/flake-parts/nixos-flake.nix`), so `nix run .#update` / `just update`
+and the weekly `update-flake.yml` workflow bump the pin; the upstream flake's
+daily CI rewrites its `version` + `sha256`. Build/run the pinned package with
+`nix build .#helium` / `nix run .#helium`.
 
 ## Caveats
 
-- **No Widevine DRM** — Netflix, Spotify Web, Prime Video and similar will not
-  play. Keep Firefox for those.
-- **No sync service** (Helium ships no account/sync backend); bookmarks and
-  passwords stay local unless 1Password/other extensions provide them.
-- Still pre-1.0 upstream. Prefer `package = flake.inputs.helium.packages.…`
-  (the default) over hand-built derivations so updates keep flowing.
-- Chromium policy support lives at the *user* level here
-  (`~/.config/helium/policies/…`); Chromium-family browsers read system
-  policies more reliably, so for security-critical policies use a NixOS module
-  instead.
+- **No Widevine DRM** — Netflix, Spotify Web, Prime Video won't play. Keep
+  Firefox for those.
+- **No sync service**; bookmarks/passwords stay local (1Password via extension).
+- **No built-in password manager** (patched out upstream).
+- Pre-1.0 upstream; a bad release surfaces as a normal flake-update PR.
