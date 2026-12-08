@@ -260,6 +260,17 @@
     # so the intent survives a future profile change.
     idle.suspendTimeout = 0;
 
+    # Only power the screens off between 22:00 and 07:00. During the day the
+    # session still locks at lockTimeout (5 min) but the screens stay on showing
+    # hyprlock; at night the gated dpms listener turns them off after 15 min
+    # idle (and a timer re-arms hypridle at 22:00 so an afternoon-idle session
+    # still sleeps). Change start/end here for a different window.
+    idle.nightWindow = {
+      enable = true;
+      start = "22:00";
+      end = "07:00";
+    };
+
     wallpapers = {
       span = {
         enable = true;

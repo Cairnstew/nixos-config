@@ -131,6 +131,14 @@ in
       assertion = !cfg.enable || !cfg.idle.enable || cfg.lockscreen.enable;
       message = "my.desktop.hyprland.lockscreen must be enabled for idle to lock the screen.";
     }
+    {
+      assertion = !cfg.enable || !cfg.idle.enable || !cfg.idle.nightWindow.enable
+        || cfg.idle.nightWindow.start != cfg.idle.nightWindow.end;
+      message = ''
+        my.desktop.hyprland.idle.nightWindow.start and .end must differ: equal times
+        make the window zero-length, so DPMS-off/suspend would never run at night.
+      '';
+    }
     # The standalone awww submodule was removed (recon M3) — it duplicated the
     # awww-daemon unit from ./wallpapers. awww is now configured exclusively via
     # wallpapers.backend = "awww"; the assertion that forbade enabling both is gone.

@@ -111,6 +111,9 @@ Set `parent.enable = true` to enable all default submodules. Each can be overrid
 | | `lockTimeout` | int | `300` | Seconds before lock (0=disable) |
 | | `dpmsTimeout` | int | `600` | Seconds before DPMS off (0=disable) |
 | | `suspendTimeout` | int | `900` | Seconds before suspend (0=disable) |
+| | `nightWindow.enable` | bool | `false` | Only DPMS-off/suspend inside the window; day = lock only |
+| | `nightWindow.start` | str | `"22:00"` | Local window open time (HH:MM, may cross midnight) |
+| | `nightWindow.end` | str | `"07:00"` | Local window close time (HH:MM) |
 | `colorpicker` | `enable` | bool | `false` | Hyprpicker color picker (SUPER+SHIFT+P) |
 | `nightLight` | `enable` | bool | `false` | Hyprsunset blue-light filter (SUPER+SHIFT+N) |
 | | `temperature` | int | `3500` | Color temperature in Kelvin |
