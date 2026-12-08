@@ -2,6 +2,62 @@
 let
   cfg = config.my.desktop.hyprland;
   idleCfg = cfg.idle;
+  nightCfg = idleCfg.nightWindow;
+
+  # hypridle has no time conditions of its own: `timeout` is pure inactivity.
+  # To make DPMS-off/suspend night-only, the listener's on-timeout command is
+  # this gate, which exits 0 (no-op) outside the configured wall-clock window.
+  # `date +%H%M` prints the same zero-padded HHMM shape that "HH:MM" reduces to
+  # here, so both sides compare as plain integers.
+  hhmm = t: lib.toIntBase10 (builtins.replaceStrings [ ":" ] [ "" ] t);
+
+  nightGate = pkgs.writeShellApplication {
+    name = "hypridle-night-gate";
+    runtimeInputs = [ config.programs.hyprland.package pkgs.systemd pkgs.coreutils ];
+    text = ''
+      # Usage: hypridle-night-gate <dpms-off|suspend>
+      # Runs the action only inside the night window (local time); silently
+      # does nothing in the day, leaving the lock screen as the only idle effect.
+      action="''${1:?usage: hypridle-night-gate <dpms-off|suspend>}"
+
+      now=$((10#$(date +%H%M)))
+      start=${toString (hhmm nightCfg.start)}
+      end=${toString (hhmm nightCfg.end)}
+
+      in_night=0
+      if [ "$start" -le "$end" ]; then
+        if [ "$now" -ge "$start" ] && [ "$now" -lt "$end" ]; then
+          in_night=1
+        fi
+      else
+        # Window crosses midnight: 22:00-07:00 means >= 22:00 OR < 07:00.
+        if [ "$now" -ge "$start" ] || [ "$now" -lt "$end" ]; then
+          in_night=1
+        fi
+      fi
+
+      if [ "$in_night" -eq 0 ]; then
+        exit 0
+      fi
+
+      case "$action" in
+        dpms-off) ${dpmsAction "off"} ;;
+        suspend) systemctl suspend ;;
+        *)
+          echo "hypridle-night-gate: unknown action '$action'" >&2
+          exit 2
+          ;;
+      esac
+    '';
+  };
+
+  # When gated, the night-only actions are routed through the gate. The
+  # un-gated dpms-off string stays here so the default (nightWindow off)
+  # behaviour is byte-identical to before.
+  dpmsTimeoutCmd =
+    if nightCfg.enable then "${nightGate}/bin/hypridle-night-gate dpms-off" else dpmsAction "off";
+  suspendTimeoutCmd =
+    if nightCfg.enable then "${nightGate}/bin/hypridle-night-gate suspend" else "systemctl suspend";
 
   # The locker is whichever `lockscreen.package` resolves to (hyprlock when
   # useHyprlock, swaylock otherwise). Use the store path, not a bare name, and
@@ -38,12 +94,12 @@ let
       })
       (lib.optionalAttrs (idleCfg.dpmsTimeout > 0) {
         timeout = idleCfg.dpmsTimeout;
-        on-timeout = dpmsAction "off";
+        on-timeout = dpmsTimeoutCmd;
         on-resume = dpmsAction "on";
       })
       (lib.optionalAttrs (idleCfg.suspendTimeout > 0) {
         timeout = idleCfg.suspendTimeout;
-        on-timeout = "systemctl suspend";
+        on-timeout = suspendTimeoutCmd;
       })
     ]));
 
@@ -118,5 +174,35 @@ in
         };
       };
     })
+
+    # hypridle only re-arms a listener when activity resumes: a session that
+    # went idle in the afternoon, fired the gated dpms listener during the day
+    # (no-op) and was then left untouched would never power the screens off that
+    # night. Restarting hypridle at window start resets the idle timers, so a
+    # still-idle session re-fires ~dpmsTimeout into the night window.
+    (lib.mkIf
+      (cfg.enable && idleCfg.enable && nightCfg.enable
+        && (idleCfg.dpmsTimeout > 0 || idleCfg.suspendTimeout > 0))
+      {
+        systemd.user.services.hypridle-night-window = {
+          description = "Re-arm hypridle at the start of the idle night window";
+          serviceConfig = {
+            Type = "oneshot";
+            # try-restart: succeeds (and does nothing) when no Hyprland session
+            # is logged in, so the timer never fails on a logged-out host.
+            ExecStart = "${config.systemd.package}/bin/systemctl --user try-restart hypridle.service";
+          };
+        };
+
+        systemd.user.timers.hypridle-night-window = {
+          description = "Idle night window opens (${nightCfg.start}-${nightCfg.end})";
+          wantedBy = [ "timers.target" ];
+          timerConfig = {
+            OnCalendar = "*-*-* ${nightCfg.start}:00";
+            # Catch up after the host was off/suspended at the window start.
+            Persistent = true;
+          };
+        };
+      })
   ];
 }
