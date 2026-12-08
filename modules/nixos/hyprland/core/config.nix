@@ -147,8 +147,8 @@ let
     hl.bind(mainMod .. " + L", hl.dsp.exec_cmd(${luaStr (lib.getExe cfg.lockscreen.package)}))
     ''}
     ${lib.optionalString cfg.screenshot.enable ''
-    hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd(${luaStr ''grim -g "$(slurp)" - | wl-copy''}))
-    hl.bind("Print", hl.dsp.exec_cmd(${luaStr ''grim ~/Pictures/screenshot-$(date +%F_%T).png''}))
+    hl.bind("SHIFT + Print", hl.dsp.exec_cmd(${luaStr ''f=${cfg.screenshot.directory}/region-$(date +%F_%T).png; mkdir -p ${cfg.screenshot.directory}; grim -g "$(slurp)" "$f" && wl-copy < "$f"''}))
+    hl.bind("Print", hl.dsp.exec_cmd(${luaStr ''mkdir -p ${cfg.screenshot.directory}; grim ${cfg.screenshot.directory}/screenshot-$(date +%F_%T).png''}))
     ''}
     ${lib.optionalString cfg.colorpicker.enable ''
     hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd(${luaStr "hyprpicker -a"}))
@@ -180,10 +180,6 @@ let
     hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
     hl.bind(mainMod .. " + up", hl.dsp.focus({ direction = "up" }))
     hl.bind(mainMod .. " + down", hl.dsp.focus({ direction = "down" }))
-    hl.bind(mainMod .. " + H", hl.dsp.focus({ direction = "left" }))
-    hl.bind(mainMod .. " + L", hl.dsp.focus({ direction = "right" }))
-    hl.bind(mainMod .. " + K", hl.dsp.focus({ direction = "up" }))
-    hl.bind(mainMod .. " + J", hl.dsp.focus({ direction = "down" }))
 
     -- Move
     hl.bind(mainMod .. " + SHIFT + left", hl.dsp.window.move({ direction = "left" }))

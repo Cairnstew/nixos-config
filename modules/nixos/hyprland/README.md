@@ -89,8 +89,8 @@ Set `parent.enable = true` to enable all default submodules. Each can be overrid
 | | `wallpaper.blurPasses` | int | `2` | hyprlock background blur passes (0 = off) |
 | | `wallpaper.blurSize` | int | `8` | hyprlock background blur size |
 | | `wallpaper.brightness` | float | `0.85` | hyprlock background brightness |
-| `screenshot` | `enable` | bool | `true` | Grim+slurp (SUPER+SHIFT+S, Print) |
-| | `directory` | str | `"~/Pictures"` | Screenshot directory |
+| `screenshot` | `enable` | bool | `true` | Grim+slurp (SHIFT+Print region→file+clipboard, Print full→file) |
+| | `directory` | str | `"~/Pictures"` | Saved captures directory (both kinds) |
 | `clipboard` | `enable` | bool | `true` | wl-clipboard + cliphist |
 | | `history` | bool | `true` | Enable cliphist |
 | `portal` | `enable` | bool | `true` | xdg-desktop-portal-hyprland |

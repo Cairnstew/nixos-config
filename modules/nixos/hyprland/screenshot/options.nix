@@ -4,12 +4,12 @@
     enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
-      description = "Enable screenshot tools (grim + slurp) with SUPER+SHIFT+S and Print keybinds.";
+      description = "Enable screenshot tools (grim + slurp) with SHIFT+Print (region to file and clipboard) and Print (full screen to file) keybinds.";
     };
     directory = lib.mkOption {
       type = lib.types.str;
       default = "~/Pictures";
-      description = "Directory for saved screenshots.";
+      description = "Directory where both region and full-screen captures are written (region captures are also copied to the clipboard).";
     };
   };
 }
