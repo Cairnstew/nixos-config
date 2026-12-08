@@ -206,3 +206,14 @@ If everything is clean, confirm the sync succeeded. If there are uncommitted cha
   (line 142) prints a single header when both refs resolve to the same commit,
   which reads like one ref failed to resolve. Confirm each separately with
   `git show -s --format='%h %s' master` and `… origin/master`.
+
+### 2026-12-08 — a flood of `packfile … index unavailable` during `fetch`+rebase is a benign repack race, not corruption
+- Lesson: this run's `git pull --rebase origin master` (line 47) replayed local
+  self-improve commits while `git fetch origin --prune` (line 46) triggered an
+  auto-repack, so the rebase emitted ~200
+  `error: packfile .git/objects/pack/pack-<old>.pack index unavailable` lines
+  (the `.pack` being repacked had its `.idx` swapped out mid-read). It reads like
+  a corrupt object store, but the pack dir settles to fresh consistent packs,
+  `git fsck --connectivity-only` exits 0, and the rebase completes — do **not**
+  `--abort` on these. Verify with `git fsck --connectivity-only` (expect exit 0)
+  before trusting the result, then let the rebase continue.
