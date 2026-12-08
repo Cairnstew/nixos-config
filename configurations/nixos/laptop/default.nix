@@ -46,19 +46,19 @@
 
   # ── Monitor layout ───────────────────────────────────────────────────────
   # eDP-1: 2256×1504 @ 60Hz, 280×190 mm (~205 DPI) — the 13" panel.
-  # Declared explicitly so the scale is pinned to 1.5 instead of falling through
-  # to the no-monitors fallback, which emits `scale = "auto"` (Hyprland rounds
-  # 205 DPI up to scale 2, i.e. a 1128×752 logical desktop). 1.5 gives
-  # 1504×1003. Only `desktop` previously set my.monitors; this host relied on
-  # the fallback and inherited the auto scale at the 0.57 Lua migration
-  # (commit 97c6f589). Also feeds wallpapers.span and workspace pinning.
+  # Declared explicitly so the scale stays 1 (2256×1504 logical) instead of
+  # falling through to the no-monitors fallback, which emits `scale = "auto"`
+  # — Hyprland rounds this 205-DPI panel up to scale 2 (1128×752 logical),
+  # which is what doubled the UI at the 0.57 Lua migration (commit 97c6f589).
+  # Only `desktop` previously set my.monitors. This also feeds
+  # wallpapers.span and workspace pinning.
   my.monitors = [
     {
       name = "eDP-1";
       width = 2256;
       height = 1504;
       refreshRate = 60;
-      scale = 1.5;
+      scale = 1;
       x = 0;
       y = 0;
       primary = true;
