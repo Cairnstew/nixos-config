@@ -143,13 +143,17 @@ the SATA SSD):** ~20 tok/s decode warm on the CPU, ~27 tok/s on a 4k-token first
 pass, and a repeated prefix is instant because the engine caches up to 4 GiB of
 prompt by content — which matters for OpenCode's ~23k system prompt.
 
-The GPU is enabled through per-model `env` (see `my.llm.models.colibri.*.env`),
-not flags: upstream's default Vulkan path reserves ~5 GiB for the dense chain
-and leaves the tier 0 bytes on an 8 GB card, so desktop sets `COLI_VK_DENSE=0`,
-`COLI_VK_CHAIN=0`, `COLI_VK_WINDOW_ASK_MB=512`, `COLI_VK_TIER_GB=5` and
-`COLI_VK_TIER_HOST=0`. That buys a ~4.4 GiB tier (~2.2k of 6144 experts):
-**prefill 127 s vs 146 s, decode ~13 tok/s vs ~20 on the CPU**. Set
-`extraArgs = [ "--gpu" "none" ]` to go back to the CPU when decode matters more.
+The GPU is reachable through per-model `env` (see
+`my.llm.models.colibri.*.env`), not flags, because upstream's memory policy
+lives in environment variables. It was measured on 2026-12-08 and is **not**
+enabled: the default Vulkan path reserves ~5 GiB for the dense chain and leaves
+the tier 0 bytes, and the split that fits an 8 GB card (trunk on the CPU, chain
+off, `COLI_VK_WINDOW_ASK_MB=512`, `COLI_VK_TIER_GB=5`, `COLI_VK_TIER_HOST=0`)
+holds only ~2.2k of 6144 experts. Through the gateway that was **6.5 tok/s
+decode vs 10.5 on the CPU**, for a 4k prefill of 123 s vs 146 s, and left ~1.2
+GB of VRAM. Desktop therefore passes `extraArgs = [ "--gpu" "none" ]`; the
+values above are the starting point if a bigger card or a freed desktop makes
+the GPU worth retesting.
 
 ### Phase 2 — registry skeleton (DONE for Ollama)
 

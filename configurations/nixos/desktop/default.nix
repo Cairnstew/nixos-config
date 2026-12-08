@@ -1326,23 +1326,17 @@
       # the smallest window that still leaves room after OpenCode's ~23k-token
       # prompt plus an 8k output budget.
       ctx = 65536;
-      # Use the GPU, on the only split that fits this 8 GB card. Measured
-      # 2026-12-08: the default Vulkan path reserves ~5 GiB for the dense chain
-      # and leaves the expert tier 0 bytes, so the trunk stays on the CPU
-      # (`COLI_VK_DENSE=0`), the chain is off, and the mapped window is small
-      # enough that the tier keeps ~4.4 GiB = ~2.2k of 6144 experts. The PCIe
-      # host pool is off: it was the slowest part of the turn.
-      #
-      # Numbers on this host: GPU decode ~13 tok/s vs ~20 on the CPU, but a 4k
-      # first pass 127 s vs 146 s. Drop these variables (or set
-      # `extraArgs = [ "--gpu" "none" ]`) if decode matters more than prefill.
-      env = [
-        "COLI_VK_DENSE=0"
-        "COLI_VK_CHAIN=0"
-        "COLI_VK_WINDOW_ASK_MB=512"
-        "COLI_VK_TIER_GB=5"
-        "COLI_VK_TIER_HOST=0"
-      ];
+      # Run the engine on the CPU. The GPU was measured on 2026-12-08 and is a
+      # net loss: the default Vulkan path reserves ~5 GiB for the dense chain
+      # and leaves the tier 0 bytes, and the split that does fit (trunk on the
+      # CPU, chain off, small window) holds only ~4.4 GiB = ~2.2k of 6144
+      # experts. Through the gateway that gave 6.5 tok/s decode against 10.5 on
+      # the CPU (prefill 123 s vs 146 s), and left ~1.2 GB of VRAM for the
+      # desktop. To try it again, drop `extraArgs` and set:
+      #   env = [ "COLI_VK_DENSE=0" "COLI_VK_CHAIN=0"
+      #           "COLI_VK_WINDOW_ASK_MB=512" "COLI_VK_TIER_GB=5"
+      #           "COLI_VK_TIER_HOST=0" ];
+      extraArgs = [ "--gpu" "none" ];
       # Idle unload. The engine also keeps decoding a request after its client
       # gives up, so a shorter TTL releases the card sooner once that work
       # finally stops (and `api/models/unload/<id>` stops it now).
