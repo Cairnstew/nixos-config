@@ -256,6 +256,11 @@ All `my.*` options declared across module files.
 | `my.programs.shotcut.package` | package | `pkgs.shotcut` | Shotcut package |
 | `my.programs.direnv.enable` | bool | `false` | direnv with nix-direnv |
 | `my.programs.firefox.enable` | bool | `false` | Firefox browser |
+| `my.programs.helium.enable` | bool | `false` | Helium browser (Chromium/ungoogled; package pinned by the auto-bumped `helium` flake input) |
+| `my.programs.helium.flags` | list[str] | `[]` | Command-line flags baked into the Helium wrapper |
+| `my.programs.helium.policies` | attrs | `{}` | Chrome Enterprise policies → `~/.config/helium/policies/managed/nixos.json` |
+| `my.programs.helium.extensions` | list[str] | `[]` | Chrome Web Store IDs force-installed via `ExtensionSettings` |
+| `my.programs.helium.defaultBrowser` | bool | `false` | Make Helium the http(s)/HTML handler (mkForce over `my.system.userDefaults`) |
 | `my.programs.qutebrowser.enable` | bool | `false` | qutebrowser with 1Password userscript + Google sign-in UA fix |
 | `my.programs.qutebrowser.onePassword.enable` | bool | `true` | Install/bind the 1Password `op` userscript |
 | `my.programs.qutebrowser.onePassword.keybinding` | str | `<Ctrl-Shift-p>` | Key binding for the 1Password fill userscript |

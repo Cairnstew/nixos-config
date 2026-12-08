@@ -1404,6 +1404,11 @@
       # extras kept below. localsend/whatsapp-electron/youtube-music + direnv spotify
       # secretFiles moved to homeProfiles.desktop (recon D2/D3).
 
+      # Helium (Chromium/ungoogled-based) as a second browser — installed from the
+      # auto-bumped `helium` flake input (modules/home/helium/README.md). Firefox
+      # stays the default handler; flip `defaultBrowser = true` here to change that.
+      helium.enable = true;
+
       # Obsidian: point the pre-registered vault at the REAL vault dir (module default
       # is "Documents/Obsidian_Vault" underscore; the actual dir is "Obsidian Vault" with
       # a space) and git-back it from the private Cairns-Notes repo. On the first

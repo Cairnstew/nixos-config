@@ -47,6 +47,16 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Helium browser — prebuilt Chromium (ungoogled-based) repackaged by a
+    # community flake. That flake's CI bumps the upstream version + source hash
+    # daily, so this repo never carries either: `nix run .#update` (and the
+    # weekly update-flake workflow) only moves the pin. Listed in
+    # modules/flake-parts/nixos-flake.nix primary-inputs for that reason.
+    helium = {
+      url = "github:oxcl/nix-flake-helium-browser";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # ISOS
 
     # Pre-built Windows ISOs from GitHub releases

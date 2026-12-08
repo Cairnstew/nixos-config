@@ -31,6 +31,9 @@
         "nixpkgs"
         "home-manager"
         "nixos-unified"
+        # Browser pin: the upstream flake auto-bumps Helium version + source
+        # hash, so updating this input is the whole upgrade path.
+        "helium"
         # "omnix" removed — referenced but never declared as flake input (M5)
       ];
     };
