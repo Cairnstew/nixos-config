@@ -48,7 +48,7 @@ let
   # Pin `mcp` back to 1.x so `fastmcp` stops being broken; see the header note.
   python = python3.override {
     packageOverrides = new: old: {
-      mcp = new.callPackage ../python-mcp1 { };
+      mcp = new.callPackage ../python-mcp1/package.nix { };
       # nixpkgs runs the upstream suites from installCheckPhase; they encode
       # mcp 2.x-era expectations and are irrelevant to a runtime version pin.
       fastmcp-slim = old.fastmcp-slim.overrideAttrs (prev: {
