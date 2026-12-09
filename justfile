@@ -55,6 +55,12 @@ git-preflight *args:
 app-script *args:
     @tools/app-script.sh {{ args }}
 
+# Evaluate a module/option against a real host via extendModules (~30 s).
+# e.g. just module-eval --host desktop --option my.services.tailscale.enable --value true
+#      just module-eval --host desktop --hm --option my.programs.opencode.enable --value true
+module-eval *args:
+    @tools/module-eval.sh {{ args }}
+
 # ── Activation ───────────────────────────────────────────────────────────────
 
 # Activate local configuration
