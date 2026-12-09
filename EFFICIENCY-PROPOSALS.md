@@ -67,6 +67,7 @@ Rules:
 ---
 
 ## 2026-10-02 — `theme-probe`: a lib-direct colour/palette probe, so lib-level checks stop paying a full flake evaluation (and can't hit the Nix binding traps)
+- **Status**: adopted (lib half) — `tools/theme-probe.nix` / `just theme-probe` (2026-12-09): palette + WCAG contrast for every scheme in ~0.15 s, no repo flake eval. The `--host` half was dropped: the audit shows `just eval <host>` covers it and `git add -A` was the unsafe part.
 
 - **Idea**: a `just theme-probe` recipe (or small skill) with two modes. `--lib` imports `lib/theming.nix` directly against `nixpkgs.lib` and prints, in **one** call, the resolved palette for every scheme in the catalog plus its contrast table (fg / muted / accent / error vs background) and a `mkColors` override demo — no flake involved at all. `--host <host> [--attr <path>]` does the flake-based module-level read, wrapping the `git add -A` + `builtins.getFlake` + `.#nixosConfigurations.<host>.config` boilerplate that every probe this session repeated by hand. Building the attribute set internally (rather than interpolating a user-supplied expression) makes the two binding traps below unrepresentable.
 - **Why the split matters**: `lib/color.nix` and `lib/theming.nix` take only `{ lib }` and touch nothing in the flake, yet **every** colour check this session still went through `builtins.getFlake`, so each of the ~25 probes re-evaluated the whole flake (measured 60-90 s apiece) to read a pure function.

@@ -43,6 +43,10 @@ resolve-log-conflict file *args:
 disk-audit *args:
     @tools/disk-audit.sh {{ args }}
 
+# Palette + WCAG contrast for every scheme, lib-only (~0.15 s; no repo flake eval).
+theme-probe:
+    @nix eval --impure --json --expr 'import ./tools/theme-probe.nix { }' | jq .
+
 # ── Activation ───────────────────────────────────────────────────────────────
 
 # Activate local configuration
