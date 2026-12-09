@@ -39,6 +39,10 @@ proposals *args:
 resolve-log-conflict file *args:
     @python3 tools/resolve-log-conflict.py {{ file }} {{ args }}
 
+# Read-only disk-space table (filesystems, Nix generations, opencode DB, caches, git)
+disk-audit *args:
+    @tools/disk-audit.sh {{ args }}
+
 # ── Activation ───────────────────────────────────────────────────────────────
 
 # Activate local configuration
