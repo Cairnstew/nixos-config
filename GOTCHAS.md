@@ -3089,3 +3089,9 @@ Symptom: `my.programs.helium.policies` / `.extensions` were written to `~/.confi
 
 Verify without the UI: start `helium --headless=new --remote-debugging-port=9333 --no-first-run --user-data-dir=/tmp/helium-probe`, then `curl -s -X PUT 'http://127.0.0.1:9333/json/new?https://example.com'` and read `/json/list`. A `RestoreOnStartup`/`RestoreOnStartupURLs` policy changes the tabs of a fresh profile, and it worked from **both** the managed and the recommended directory (confirmed 2026-12-08), which is how the split in `modules/nixos/helium` was validated. `helium://policy` remains the authoritative list once a session is up.
 
+
+---
+
+**`nix fmt -- --check` fails repo-wide on six unformatted template flakes — CI's format gate excludes `templates/`, so the local command does not match it** (2026-12-09, desktop)
+
+Symptom: running `nix fmt -- --check` (or `nixpkgs-fmt --check $(git ls-files '*.nix')`) after a clean change reports `6 / 892 would have been reformatted` and exits 1 on `templates/{cli,foundation-mod,godot,houdini,uv2nix}/flake.nix` and `templates/nixos-module/module.nix` — none of them touched. Cause: `.github/workflows/format-check.yml:36` scopes the check with `-not -path './templates/*'` (and excludes `./secrets/*`), because template flakes are scaffolds with their own formatter expectations; the no-arg `nix fmt -- --check` has no such exclusion. Fix: mirror the CI find when you need a repo-wide format gate — `find . -name '*.nix' -not -path './.git/*' -not -path '*/node_modules/*' -not -path './secrets/*' -not -path './templates/*' -not -path './result*' -print0 | xargs -0 nixpkgs-fmt --check` (this is what `just check-all` runs). For a change-limited gate, `just git-preflight` checks only the changed `.nix` files.
