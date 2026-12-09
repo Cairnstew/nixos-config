@@ -72,6 +72,21 @@
   # desktop pins 0 to stay reachable over SSH/Tailscale).
   my.desktop.hyprland.idle.suspendTimeout = 900;
 
+  # ── Wallpaper ────────────────────────────────────────────────────────────
+  # Single 3:2 panel, so `span` is only a build-time cover-crop: the 1915×821
+  # source is scaled to fill 2256×1504 and centre-cropped into one PNG for
+  # eDP-1 (no `segments` needed — they derive from my.monitors above). Using
+  # span rather than `wallpapers.images` also fills the hyprlock background,
+  # which otherwise falls back to the flat palette colour.
+  my.desktop.hyprland.wallpapers.span = {
+    enable = true;
+    fit = "cover";
+    source = pkgs.fetchurl {
+      url = "https://i.redd.it/m9r2tbm6cc6i1.png";
+      hash = "sha256-nvdTKwcU+EXu1HSc/hvfWD2ILN2mmtTZhs6GHlGiDvY=";
+    };
+  };
+
   # ── Home Profiles ──────────────────────────────────────────────────────
   my.homeProfiles = {
     common.enable = true;
