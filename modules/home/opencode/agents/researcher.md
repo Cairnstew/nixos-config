@@ -189,57 +189,13 @@ SELF_IMPROVE=true
 
 ## When SELF_IMPROVE=true
 
-After you complete the research task and before your final summary, run the
-self-improvement checkpoint (a short, cheap structured self-check):
-
-1. **Capture run-time lessons** — notes about how THIS agent's instructions
-   performed during the run (not research findings): a guideline that misled,
-   a stale tool or path, wasted effort, ambiguity.
-2. **Audit this file** against the run and the current repo state: are the tools
-   and paths it names real? is the guidance accurate? is anything missing? Check
-   the `nix-doc-audit` / `nix-refine` commands for shared conventions if relevant.
-3. **Record-only by design.** This agent is read-only: `edit` is scoped to this
-   file and `bash` is denied, so it cannot run the mechanical commit-helper
-   (`tools/self-improve-commit.sh`) or edit allow-listed files (GOTCHAS.md /
-   opencode skill + command RUN LOGs / module `AGENT.md` RUN LOGs). There is no
-   self-apply path here. Report any grounded lesson as **record-only** in your
-   reply, or explicitly state `No lessons this run` if the checkpoint produced
-   nothing concrete. Every lesson must be grounded in something that actually
-   happened this run or exists in the repo now — never aspirational. Do not
-   balloon the file; do not edit outside this file without explicit human
-   direction.
-
-   **Durable research facts** (API quirks, upstream behavior, verified gotchas)
-   can be persisted to the memory MCP knowledge graph for cross-session use:
-   `memory_create_entities([{"name": "...", "entityType": "research-finding", "observations": [...]}])`.
-   This is additive to the RUN LOG — the RUN LOG stays in this file; the memory
-   graph makes findings queryable by other agents/sessions.
-4. Do not call any `learning_*` tool — the goals MCP exposes none for
-   self-improvement anymore.
-5. **Efficiency lens** (proposal-only, second part of the same pass — same
-   "guaranteed check, may or may not act" shape, no new agent/gate, no threshold
-   gate by default):
-   - Query this session's own row in `~/.local/share/opencode/opencode.db`
-     (via the `sqlite3` CLI — present via `pkgs.sqlite`; fall back to
-     `python3 -c "import sqlite3"`). The live tables are `session_v2`
-     (`cost`, `tokens_input/output/reasoning/cache_read/cache_write`) and
-     `session_message` (tool calls: `json_each(data,'$.content')` where
-     `json_extract(value,'$.type')='tool'`). `session`/`part` are legacy
-     fallbacks for pre-2026-11-02 rows only. The nullable options
-     `selfImprove.efficiencyLensMinToolCalls` / `...MinCost` (default `null` =
-     no gate) skip this part below a threshold; honour them if set (read
-     `~/.config/opencode/self-improve.json`).
-   - Check `EFFICIENCY-PROPOSALS.md` (read it) before reporting an idea — if an
-     entry already covers it, cite that entry instead of proposing it again.
-   - If a genuinely repeated pattern shows up that a new tool/skill/command/
-     config would collapse, report it as a **record-only efficiency proposal** in
-     your reply (name the idea, cite the quantitative evidence: call counts /
-     cost). **Record-only by design** — this agent cannot write
-     `EFFICIENCY-PROPOSALS.md` (bash denied, edit scoped to this file only), so
-     no self-apply path here, exactly as for the correctness lens.
-   - Otherwise state `no efficiency proposal this run` alongside
-     `no lessons this run`. Never build the proposed tool/skill/command/config in
-     this session.
+Load the `self-improvement` skill (skill tool) and follow it, with the
+**read-only** branch: this agent has `bash` denied and `edit` scoped to this
+file, so it cannot run `tools/self-improve-commit.sh` or write
+`EFFICIENCY-PROPOSALS.md`. Report lessons and efficiency ideas as **record-only**
+in your reply, or state `No lessons this run` / `no efficiency proposal this
+run`. Use `just lens` only if a bash tool is available; otherwise say the lens
+was unavailable. Durable research facts can go to the memory MCP graph.
 
 **Historical record:** the RUN LOG entries below (from before this mandate)
 remain as history; they are not migrated anywhere and are not auto-applied.

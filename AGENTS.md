@@ -535,7 +535,10 @@ MCP no longer exposes them).
   either apply an **append-only, evidence-backed** edit to an **allow-listed**
   target as its **own commit**, or explicitly state "no lessons this run". A
   runtime guard plugin (`self-improve-guard`) reminds the session if it skipped
-  the checkpoint.
+  the checkpoint. The mechanics live in the **`self-improvement` skill**
+  (`modules/home/opencode/skills/self-improvement.md`), loaded at checkpoint
+  time; `agents/build.md` and `agents/researcher.md` carry only the toggle and a
+  pointer, so they stay small in the always-loaded prompt.
 - **Mechanical guards (non-LLM), not reviewers:** the commit-helper
   (`tools/self-improve-commit.sh`) every self-apply must go through instead of raw
   `git commit` enforces: (1) every cited path exists and any `:line` is within the
@@ -561,13 +564,14 @@ MCP no longer exposes them).
 - **Two lenses, one checkpoint — no second pipeline.** The single in-band pass
   carries two lenses. The **correctness lens** is the mechanical/self-applying one
   described above (allow-listed commit-helper self-applies). The **efficiency
-  lens** is proposal-only: the same pass also queries the session's own
-  `opencode.db` row — `session_v2` (`cost`, `tokens_*`, `agent`) and
-  `session_message` (tool calls via `json_each(data,'$.content')` where
-  `type = 'tool'`); `session`/`part` are legacy fallbacks only — and when a
-  genuinely repeated pattern would be collapsed by a new
-  tool/skill/command/config, writes a **proposal** (name + quantitative evidence,
-  marked proposal-only, never built this session) to the repo-root
+  lens** is proposal-only: run `just lens` (`tools/session-stats.py` reads the
+  live `session_v2`/`session_message` tables and falls back to the legacy
+  `session`/`part` pair; an unflushed row means "unavailable", not zero), then
+  `just proposals` to list what is open (closed statuses: adopted, stale,
+  duplicate, merged, superseded; missing status = open; keep the open count at or
+  under the cap of 10). When a genuinely repeated pattern would be collapsed by a
+  new tool/skill/command/config, write a **proposal** (name + quantitative
+  evidence, marked proposal-only, never built this session) to the repo-root
   `EFFICIENCY-PROPOSALS.md`, after checking that file for an existing entry. It is
   still the same checkpoint: one pass, both
   lenses, no new agent or gate. `EFFICIENCY-PROPOSALS.md` is allow-listed for the

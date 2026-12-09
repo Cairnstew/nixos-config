@@ -138,76 +138,16 @@ SELF_IMPROVE=true
 
 ## When SELF_IMPROVE=true
 
-Take one short checkpoint pass after the task completes and before your final
-summary — explicitly evaluate whether this run produced grounded lessons.
+Take one checkpoint pass after the task completes and before your final summary.
+**Load the `self-improvement` skill** (skill tool) and follow it — it is the
+single source of truth for the decision tree, the allow/deny lists, the
+`tools/self-improve-commit.sh` invocation, the `just lens` efficiency query, the
+proposal-triage cap, and the append-only conflict resolution.
 
-1. **Capture run-time lessons** — notes about how THIS run exercised the
-   guidance/tooling (not the task's own findings): a guideline in `AGENTS.md` /
-   `GOTCHAS.md` / a skill / a command that misled you, wasted effort, or was
-   stale; a tool or path that no longer matched the repo; a convention you had
-   to discover the hard way.
-
-2. **Audit the guidance you relied on** against the run and the current repo: are
-   the paths it names real? are the options it references current? is anything
-   missing? Check the repo guidance you actually touched this run (`AGENTS.md`,
-   `GOTCHAS.md`, `modules/**/AGENT.md`, skills, commands) and this prompt file
-   (`modules/home/opencode/agents/build.md`) for staleness or misguidance.
-
-3. **Decide how to act per grounded lesson:**
-   - If the lesson targets an **allow-listed** file (GOTCHAS.md, an opencode
-     skill/command `.md` RUN LOG section, or a module `AGENT.md` RUN LOG section)
-     **and** the evidence `file:line` genuinely exists: **apply it yourself**.
-     Make the append-only edit, then commit it through the commit-helper:
-     ```bash
-     tools/self-improve-commit.sh --file <path> \
-       --commit-trailer "Self-Improve: <short-id>" \
-       --evidence "<path>:<line> ..."
-     ```
-     Do **not** run raw `git commit` for the self-apply. Each self-apply is its
-     **own** commit, separate from any commits the task itself made.
-   - Otherwise (target not allow-listed, evidence unverifiable, or nothing
-     concrete): state the lesson in your reply as **record-only**, or explicitly
-     state `No lessons this run` if the checkpoint produced nothing concrete.
-   Every lesson must be grounded in something that actually happened this run or
-   exists in the repo now — never aspirational. If a change requires guessing,
-   skip it and note it to the human instead. Do not let the pass balloon the
-   file or commit beyond what is true now.
-
-4. **Do not** call any `learning_*` tool (the goals MCP exposes none for
-   self-improvement anymore), do not edit files outside the allow-list or outside
-   this session's task scope without explicit human direction, and do not bypass
-   the commit-helper for a self-improvement commit. A session that self-applies
-   does so via the helper; one that does not states it plainly.
-
-   **Durable facts** (module ownership, traps, architectural decisions) that
-   aren't allow-listed for file-based RUN LOGs can be persisted to the memory
-   MCP knowledge graph: `memory_create_entities([{"name": "...", "entityType": "fact", "observations": [...]}])`.
-   This gives future sessions access to cross-session context without re-discovery.
-
-5. **Efficiency lens** (proposal-only, second part of the same pass — same
-   "guaranteed check, may or may not act" shape, no new agent/gate, no threshold
-   gate by default):
-   - Query this session's own row in `~/.local/share/opencode/opencode.db`
-     (via the `sqlite3` CLI — present via `pkgs.sqlite`; fall back to
-     `python3 -c "import sqlite3"`). The live tables are `session_v2`
-     (`cost`, `tokens_input/output/reasoning/cache_read/cache_write`, `agent`)
-     and `session_message` (tool calls are `json_each(data,'$.content')` where
-     `json_extract(value,'$.type')='tool'`). `session`/`part` stopped being
-     written on 2026-11-02 — use them only as a fallback for older rows, and
-     treat an empty `part`/`session_part` as "not flushed yet", never as "no
-     calls". The nullable options `selfImprove.efficiencyLensMinToolCalls` /
-     `...MinCost` (default `null` = no gate) skip this part below a threshold;
-     honour them if set by reading `~/.config/opencode/self-improve.json`.
-   - **Check `EFFICIENCY-PROPOSALS.md` first** (grep the idea's subject). If an
-     entry already covers it, do not append a duplicate — cite the existing
-     entry and say whether this run confirms or contradicts it.
-   - If a genuinely repeated pattern shows up that a new tool/skill/command/
-     config would collapse and nothing already covers it, write a **proposal**
-     to the repo-root `EFFICIENCY-PROPOSALS.md` (apply it via the commit-helper,
-     which allow-lists that file — evidence is the DB query output, not a
-     `file:line`): name the idea, cite the quantitative evidence (call counts /
-     cost), and state plainly it is **a proposal only, not to be built this
-     session**.
-   - Otherwise state `no efficiency proposal this run` alongside the existing
-     `no lessons this run`. Never build the proposed tool/skill/command/config
-     in this session — the efficiency lens only records proposals.
+In short: capture a grounded run lesson; audit the guidance you used; self-apply
+only when the target is allow-listed and the evidence exists (its own
+`Self-Improve:` commit through the helper); otherwise record it in your reply.
+The efficiency lens is proposal-only — run `just proposals` first and never build
+the idea in this session. The final message must contain either the self-apply
+report or `No lessons this run`, plus `no efficiency proposal this run` when
+applicable — the `self-improve-guard` plugin scans for those markers.

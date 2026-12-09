@@ -564,6 +564,7 @@ in
         skills.ci-monitoring = builtins.readFile ./skills/ci-monitoring.md;
         skills.module-extraction = builtins.readFile ./skills/module-extraction.md;
         skills.subagent-decomposition = builtins.readFile ./skills/subagent-decomposition.md;
+        skills.self-improvement = builtins.readFile ./skills/self-improvement.md;
         commands = {
           refactor-python = ./commands/refactor-python.md;
           nix-map = ./commands/nix-map.md;

@@ -66,6 +66,7 @@ They are stored in `$XDG_CONFIG_HOME/opencode/skills/<name>/SKILL.md`.
 | `model-selection` | Looking up LLM models by pricing/capabilities (OpenCode Go & beyond) |
 | `nixos-configuration` | Working with this NixOS configuration repository |
 | `subagent-decomposition` | Splitting work across parallel subagents: read-only fan-out, one-writer rule, memory budget |
+| `self-improvement` | The SELF_IMPROVE checkpoint: lesson capture, allow/deny lists, commit-helper, `just lens`, proposal triage |
 | `secrets-management` | Managing agenix-encrypted secrets |
 | `testing-patterns` | Writing and running tests |
 | `windows-integration` | Windows dual-boot, DSC, unattended installs via Ventoy |
