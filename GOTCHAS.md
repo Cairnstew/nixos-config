@@ -3161,3 +3161,13 @@ Symptom: `helium --headless --dump-dom about:blank` (the wrapper in `~/.nix-prof
 Cause: `strace -f -e trace=execve` on the wrapper shows the argv it hands to `.helium-wrapped` contains a **literal** `${NIXOS_OZONE_WL:+${WAYLAND_DISPLAY:+--ozone-platform-hint=auto}}` entry (upstream `helium.nix` bakes it with `--add-flags`, and a `makeCWrapper` binary never shell-expands it). Chromium counts that junk positional as a second target, so any real URL becomes "multiple targets".
 
 Fix: this belongs upstream (`github:oxcl/nix-flake-helium-browser`, `upstream.mode = "wrapped"` in `modules/nixos/helium/meta.nix`) — do not paper over it in this repo. For headless probing/verification call the unwrapped binary directly; for normal use the stray argument is inert. Prefer `--ozone-platform=headless` over `--headless` when a chrome:// WebUI is needed — `--headless` serves the new-tab page for `chrome://policy` and `chrome://bookmarks`, so policy checks have to come from `chrome.bookmarks.getTree()` in an extension page or from `--vmodule=*policy*=3` logging.
+
+---
+
+**`pkill -f <pattern>` kills the agent's own shell when the pattern also appears in the command line that runs it — the call dies with exit 143 and the rest of the script never runs (2026-12-09, desktop)**
+
+Symptom: a cleanup call shaped `pkill -f "remote-debugging-port=9334" 2>/dev/null; …; nohup … --remote-debugging-port=9334 …` returns **exit 143 / SIGTERM** and nothing after the `pkill` executes — the `rm -rf` of the probe profiles never ran, so the next command found stale `/tmp/hp*` dirs and a dead debug port. The bracket form is not a safe fix on its own: `pkill -f "remote-debugging-port=933[4]"` still died when the *same* command line later contained the literal `--remote-debugging-port=9334`.
+
+Cause: `-f` matches the whole command line, and the shell running the pipeline carries the pattern verbatim, so `pkill` matches its own parent. `pgrep -af <pattern> | awk '{print $1}' | xargs kill` has the same defect.
+
+Fix: never combine "kill matching processes" and "start a process with that same flag" in one call — kill in its own call (or match the binary instead: `pgrep -x helium`), and start on the next. Treat exit 143 on a command that was supposed to do cleanup as "it killed itself", not as a timeout.
