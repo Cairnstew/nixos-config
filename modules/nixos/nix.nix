@@ -54,6 +54,11 @@ in
       max-free = lib.mkDefault (100 * 1024 * 1024 * 1024);
       auto-optimise-store = true;
       experimental-features = [ "nix-command" "flakes" ];
+      # `warn-dirty = true` (the default) prints "Git tree is dirty" on every
+      # flake command, which agent sessions then strip with `grep -v` on almost
+      # every call. Set false for clean output; a release build that wants the
+      # reproducibility signal can override it per host.
+      warn-dirty = lib.mkDefault false;
       # I don't have an Intel mac.
       extra-platforms = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin "aarch64-darwin x86_64-darwin";
       # Nullify the registry for purity.
