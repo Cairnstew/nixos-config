@@ -224,7 +224,10 @@ let
         Environment = [
           "HOME=${repo.homeDir}"
           "GIT_TERMINAL_PROMPT=0"
-          "PATH=${lib.makeBinPath [ pkgs.git pkgs.gnused pkgs.gawk pkgs.coreutils ]}"
+          # openssh is required: a repo cloned with an SSH URL (git@github.com:…)
+          # keeps that remote, and `git fetch` aborts with "cannot run ssh"
+          # when the binary is not on the unit's PATH.
+          "PATH=${lib.makeBinPath [ pkgs.git pkgs.openssh pkgs.gnused pkgs.gawk pkgs.coreutils ]}"
         ];
       };
     };
