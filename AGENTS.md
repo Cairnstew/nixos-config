@@ -845,3 +845,17 @@ style tool/skill/command injection from flake inputs.
   and `tool`/`type`/`session_id` columns do not exist on `session_message` rows.
   `nix-shell -p python3 --run 'python3 tools/session-stats.py'` is the workaround
   when the full script is wanted.
+
+### 2026-12-09 — host/profile changes drift the host lists in README/STRUCTURE/AGENTS
+- Lesson: the top-level docs were stale in exactly the places no check covers.
+  The README systems table had no `oracle` row and described the pre-Hyprland
+  profile sets (`README.md:31`), the §3.2 tree here listed five hosts and a wsl
+  `configuration.nix` (`AGENTS.md:144`), and `STRUCTURE.md`'s laptop block still
+  said GNOME/`power.laptop`/`natShare` although
+  `configurations/nixos/laptop/default.nix:32` sets
+  `desktop.choice = "hyprland"`. `just check-all` validates Nix, not Markdown,
+  so this drift accumulates silently.
+- Fix: when a host is added or its `my.profiles` / `my.homeProfiles` change,
+  update in the same commit: the host row in `README.md` §Systems, the
+  `configurations/nixos/<host>/` block in `STRUCTURE.md`, and the §3.2 tree plus
+  §4.2 home-profile table in `AGENTS.md`.
