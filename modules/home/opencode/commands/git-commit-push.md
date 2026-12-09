@@ -368,3 +368,33 @@ If `ci-monitor action=watch` returns a `timeout` error, check the `url` field ma
 - **A clean tree only ends the job when nothing is unpushed** (`git-commit-push.md:306`). This run opened with `git status` → "nothing to commit, working tree clean" **but** `git rev-list --left-right --count origin/laptop...HEAD` → `0 3` (two `[fix] laptop` monitor-scale commits plus a `Self-Improve:` GOTCHAS commit). Steps 2-5 were the no-ops the terminal-state entry describes, yet Steps 6-8 were exactly what published the work: format check on the committed files, a `drvPath` eval of the changed host, the push, and CI. Distinguish the two exits — zero commits ahead = stop after Step 1; N commits ahead = skip 2-5 and run 6-8.
 - **`nix flake check --no-build` cannot pass in the current tree, and CI will not surface it** (`git-commit-push.md:165`, `git-commit-push.md:168`). It aborted on `packages.x86_64-linux.python-mcp1` → `Function called without required argument "anyio" at packages/python-mcp1/default.nix:17`. Reproduced on `origin/master` in a throwaway `git worktree add /tmp/opencode/fc-base origin/master` with the same `anyio` error → pre-existing, unrelated to the series. CI's `flake-check` job never runs `nix flake check`: it runs `nix flake metadata` and attr-name evals, and swallows the packages eval with `2>/dev/null || true` (`.github/workflows/local-verify.yml:168`, `.github/workflows/local-verify.yml:177`) — which is why `Local Verification` was green on the same SHA. Gate on the changed output instead (`nix eval --raw .#nixosConfigurations.<host>.config.system.build.toplevel.drvPath`), and report the flake-wide red as pre-existing rather than amending commits for it.
 - **`ci-monitor watch` returns on the *first* run to finish, not the last** (`git-commit-push.md:233`; the 2026-10-22 lesson recurring). The push created four runs; `watch` reported `success` for `Local Verification`'s five jobs while `Smart CI`, `Format Check` and `Merge Per-Host Branch` were still `in_progress`. Poll `gh run list -L 20 --json status,headSha,workflowName` until no run matching the pushed SHA is `queued`/`in_progress` — eight runs here (four initial plus four the auto-merge re-triggers) before everything was green and `origin/master` reached the merge commit. Note `gh run list --json` has **no `jobs` field** ("Unknown JSON field: jobs"); per-job conclusions come from `gh run view --json jobs` or `ci-monitor`'s own payload.
+
+### 2026-12-09 — Step 6b killed the session three times (not just red), and `just git-preflight --watch-ci` already does Steps 6a/6d + the CI waiter this run hand-rolled
+- Lesson: Step 6b's `nix flake check --no-build` (`git-commit-push.md:175`)
+  is not merely a flake that can be red — on this 15 Gi laptop it **takes the
+  opencode daemon down with it**. Three attempts in one session: uncapped → the
+  server stopped mid-evaluation and the session restarted; `systemd-run --user
+  --scope -p MemoryMax=6G` → `EXIT=137` (the scope's own OOM kill) after
+  `packages…`; `MemoryMax=10G` → daemon stopped again at
+  `packages.x86_64-linux.nixtests-run`. The 2026-12-08 entry covers this gate
+  being *red* on `python-mcp1`'s `anyio` argument (that error is gone now —
+  `nix eval --raw .#packages.x86_64-linux.python-mcp1.name` returns
+  `python3.14-mcp-1.30.0`), not that running it costs a session. Practice: do
+  not retry a third time; gate on the changed output as that entry already says
+  (`nix eval --raw .#nixosConfigurations.<host>.config.system.build.toplevel.drvPath`
+  plus the specific option the change touches), and report the full check as
+  "cannot run on this host" rather than as a failure of the change.
+- Lesson: this run executed Steps 6a/6d by hand from the snippets while
+  `just git-preflight --watch-ci` (`justfile:51`, `tools/git-preflight.sh:16`,
+  `tools/git-preflight.sh:130`) already implements the changed-`.nix` format
+  check, the gitignore health check and an **all-runs-for-HEAD** CI waiter via
+  `gh run list --commit <sha>` + `gh run watch` — exactly the `sleep 240;
+  gh run list` loop this session ran four times, and the tool the
+  `EFFICIENCY-PROPOSALS.md` 2026-10-05 entry lists as adopted. The command body
+  never names the recipe (only the proposal's status line does).
+- Lesson: Step 6d still ships `git ls-files -i --exclude-standard`
+  (`git-commit-push.md:190`), which exits non-zero with `fatal: ls-files -i must
+  be used with either -o or -c`; `-c` is required. This is the third RUN LOG
+  entry recording that the body needs the flag (2026-10-18, 2026-11-12) — the
+  snippets are append-only so the fix has to be a real edit of the block, not
+  another entry.
