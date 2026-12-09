@@ -709,3 +709,18 @@ the current mechanism.
   implement in the upstream repo's own checkout, push, then
   `nix flake lock --update-input <flakeInput>` (or re-vendor for `vendored`).
   The per-mode table keeps the `vendored` hash-guard rule unchanged.
+
+### 2026-12-09 — a `modules/home/*` file reaching into `modules/nixos/*` needs `../../`, and the path must resolve inside the repo root
+- Lesson: sharing one bookmark schema between `modules/nixos/helium` and
+  `modules/home/helium` looked like `import ../nixos/helium/bookmarks.nix` from
+  the home side, which resolves to `modules/home/nixos/…`. It failed only at
+  eval, from inside a copied tree:
+  `error: path '/nix/store/…-source/modules/home/nixos/helium/bookmarks.nix'
+  does not exist`. Home modules are evaluated from a source tree whose root is
+  the repo, so the relative import must be `../../nixos/helium/…`
+  (`modules/home/helium/config.nix:6`).
+- Fix: count `..` from the **module directory** (`modules/home/<name>/`), not
+  from `modules/home/` — `../../` is the repo's `modules/` directory. Prefer one
+  plain function file imported by both sides (`bookmarks.nix`, `{ lib }: { … }`)
+  over duplicating an option type across the NixOS and Home Manager modules;
+  it is not a module, so neither `default.nix` imports it.
