@@ -50,7 +50,7 @@ let
 
   # ── ManagedBookmarks policy ──────────────────────────────────────────────
   # Shape: [{ toplevel_name = "…"; } { name; url; } { name; children = […]; }]
-  toManagedPolicy = folder: bookmarks: [ { toplevel_name = folder; } ] ++ map managedNode bookmarks;
+  toManagedPolicy = folder: bookmarks: [{ toplevel_name = folder; }] ++ map managedNode bookmarks;
 
   managedNode =
     b:
