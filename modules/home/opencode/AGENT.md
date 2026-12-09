@@ -435,3 +435,25 @@ now, never aspirational. Record each applied change in the RUN LOG below.
 - Fix (append-only note; the section itself is historical): start the opencode
   bump checklist from "2.3.0 is live, upstream latest is 2.4.5" and do not
   re-pin a local override for 2.3.0.
+
+### 2026-12-09 — the directory tree and skill table in this file lag the module; read the tree, not this map
+- Lesson: a tooling audit comparing this file with the actual module found the
+  Directory Structure (`AGENT.md:15-35`) omits `fallback.nix`, `usage.nix`,
+  `theme.nix`, `options.md`, `key-toggle.sh`, `model-select.sh`/`.jq` and
+  `snapshot-roll.sh`, and still annotates `agents/` as `(researcher.md)` although
+  `build.md` lives there too. The Available Skills table (`AGENT.md:57-72`) lists
+  12 of the 17 files in `skills/` (missing `ci-monitoring`,
+  `git-staging-commit-push`, `mcp-server-management`, `music-playlists`,
+  `network-security`). The checkpoint paragraph (`AGENT.md:165`) calls
+  `researcher` "read-only and therefore record-only" while
+  `config.nix:534` grants it `edit` on its own prompt, and
+  `AGENT.md:186-188` says the checkpoint runs on "`desktop`, laptop, `server`"
+  although `my.programs.opencode.enable` is `mkDefault true` for every host
+  (`modules/nixos/homeManager/config.nix:142`). This file also carries two
+  `## Self-Improvement` headings (`AGENT.md:154`, `AGENT.md:190`), so a reader
+  cannot tell which one is current.
+- Fix (append-only note; the tables are prose and this entry cannot rewrite
+  them): treat `modules/home/opencode/config.nix` plus
+  `ls modules/home/opencode/` as the source of truth for what the module ships,
+  and update the tree/table in the same commit that adds a file or skill — the
+  map is documentation, not a manifest.
