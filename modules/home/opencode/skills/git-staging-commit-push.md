@@ -475,3 +475,19 @@ gh pr merge <pr-number> --merge --repo Cairnstew/nixos-config
   (`/tmp/opencode/<topic>-commit-msg.txt`) and use `git commit -F <file>`; or
   feed a single-quoted heredoc via `git commit -F -`. Amend before auto-push if it
   slips through, but do not rely on that window.
+
+### 2026-12-09 — Step 2's `nix fmt` formats *nothing* here: nixpkgs-fmt reads stdin when given no paths
+- Lesson: Step 2 (`git-staging-commit-push.md:50-53`) says `nix fmt` "runs
+  `nixpkgs-fmt` on all `.nix` files", so this session ran it twice and committed
+  — then CI's `format-check` failed on the one new file
+  (`1 / 870 would have been reformatted`). The flake formatter is
+  `pkgs.nixpkgs-fmt` (`modules/flake-parts/formatter.nix:12`), and nixpkgs-fmt
+  with **no arguments is a stdin filter**: `printf '{ x = [ { a = 1; } ]; }\n' |
+  nixpkgs-fmt` reformats it, while `nix fmt` on the same tree leaves it
+  untouched and exits 0 with no output. A scratch `fmttest-probe.nix` staged in
+  the repo survived `nix fmt` byte-identical, which is the reproduction.
+- Fix: run the formatter the way CI does —
+  `F=$(nix build .#formatter.x86_64-linux --no-link --print-out-paths)` then
+  `find . -name '*.nix' -not -path './.git/*' -not -path '*/node_modules/*' -not -path './secrets/*' -not -path './templates/*' -print0 | xargs -0 $F/bin/nixpkgs-fmt --check`
+  for the gate, dropping `--check` (or naming the files) to apply. `nix fmt`
+  only works if you pass paths: `nix fmt -- path/to/file.nix`.
