@@ -47,6 +47,10 @@ disk-audit *args:
 theme-probe:
     @nix eval --impure --json --expr 'import ./tools/theme-probe.nix { }' | jq .
 
+# Mechanical pre-push gate: gitignore, .age classification, format, optional eval/CI.
+git-preflight *args:
+    @tools/git-preflight.sh {{ args }}
+
 # ── Activation ───────────────────────────────────────────────────────────────
 
 # Activate local configuration

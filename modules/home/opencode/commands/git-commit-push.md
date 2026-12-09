@@ -147,6 +147,13 @@ Optional body (wrap at 80 chars):
 
 Run these checks. If any fail, fix, amend, and re-check before pushing.
 
+> **Fast path:** `just git-preflight --eval` runs the mechanical half in one
+> call — gitignore health, staged `.age` classification (header check, not the
+> path), `nixpkgs-fmt --check` over changed `.nix` files, and the changed host's
+> toplevel eval. Add `--watch-ci` after pushing. The steps below remain for the
+> cases that need judgment (secrets scope, merge conflicts, a scoped control
+> eval of the previous HEAD).
+
 **Step 6a: Formatting** — Run `nixpkgs-fmt --check` on changed files (faster and more reliable than `nix fmt -- --check` which can report false positives):
 
 ```bash
