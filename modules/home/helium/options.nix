@@ -9,10 +9,13 @@
 #
 # Policies, extensions and search/homepage defaults live in the NixOS module
 # (modules/nixos/helium) — Helium only reads /etc/chromium/policies.
-{ flake, lib, pkgs, ... }:
+{ flake, lib, pkgs, config, ... }:
 let
   inherit (lib) literalExpression mkOption types;
   system = pkgs.stdenv.hostPlatform.system;
+
+  # Shared with modules/nixos/helium so both bookmark channels take one shape.
+  bookmarks = import ../../nixos/helium/bookmarks.nix { inherit lib; };
 in
 {
   options.my.programs.helium = {
@@ -55,6 +58,76 @@ in
         Register Helium as the handler for `http(s)`/HTML. This takes priority
         over `my.system.userDefaults` (which derives the browser from
         `flake.config.defaults.browser`) via `mkForce`, so it is explicit opt-in.
+      '';
+    };
+
+    profileDir = mkOption {
+      type = types.str;
+      default = "${config.xdg.configHome}/net.imput.helium";
+      defaultText = literalExpression ''"''${config.xdg.configHome}/net.imput.helium"'';
+      description = ''
+        Helium's user-data directory — the `net.imput.helium` directory the app
+        creates under `$XDG_CONFIG_HOME`. Only used by
+        {option}`my.programs.helium.initialPrefs` and
+        {option}`my.programs.helium.initialBookmarks`.
+      '';
+    };
+
+    initialPrefs = mkOption {
+      type = types.attrsOf types.anything;
+      default = { };
+      example = literalExpression ''
+        {
+          helium.browser = {
+            layout = 1;                  # 0 classic / 1 compact / 2 vertical
+            zen_mode = true;
+            centered_location_bar = false;
+            minimal_location_bar = true;
+          };
+          bookmark_bar.show_on_all_tabs = true;
+        }
+      '';
+      description = ''
+        Chromium profile preferences seeded into `Default/Preferences` — the
+        only way to set Helium's own UI settings (`helium.browser.layout`,
+        `zen_mode`, `centered_location_bar`, …) from Nix, because Helium reads
+        neither user-level policy files nor `/etc/chromium/initial_preferences`.
+
+        **Seeded once.** The file is written only when
+        {file}`Default/Preferences` does not exist yet — a fresh user, or a
+        wiped {option}`my.programs.helium.profileDir`. Chromium owns the file
+        afterwards: editing this option later does not change a live profile,
+        and the browser overwrites its in-memory values on exit.
+
+        Keys are Chromium pref paths. Read the current values out of a live
+        profile with
+        `jq .helium.browser ~/.config/net.imput.helium/Default/Preferences`.
+      '';
+    };
+
+    initialBookmarks = mkOption {
+      type = bookmarks.type;
+      default = [ ];
+      example = literalExpression ''
+        [
+          { name = "NixOS"; url = "https://nixos.org/"; }
+          {
+            name = "Docs";
+            children = [
+              { name = "Nixpkgs"; url = "https://github.com/NixOS/nixpkgs"; }
+            ];
+          }
+        ]
+      '';
+      description = ''
+        Bookmarks seeded into the **bookmarks bar** of a fresh profile by
+        writing `Default/Bookmarks` once. They are ordinary editable bookmarks
+        — unlike {option}`my.programs.helium.bookmarks`, which is the
+        system-wide read-only managed folder and works on existing profiles.
+
+        **Seeded once**, like {option}`my.programs.helium.initialPrefs`: the
+        file is only written when `Default/Bookmarks` does not exist, so this
+        never clobbers bookmarks the user added in the browser.
       '';
     };
   };

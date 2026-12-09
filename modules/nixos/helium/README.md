@@ -1,8 +1,9 @@
 # Helium — system defaults
 
-Chrome Enterprise policies and extension installation for the Helium browser.
-Companion to `modules/home/helium` (which installs the browser and owns
-`enable` / `package` / `flags` / `defaultBrowser`).
+Chrome Enterprise policies, extension installation and the managed bookmark
+folder for the Helium browser. Companion to `modules/home/helium` (which
+installs the browser and owns `enable` / `package` / `flags` /
+`defaultBrowser` / the per-user profile seed).
 
 **Why the split:** Helium only reads policies from `/etc/chromium/policies/…`
 (verified with `strace`: it opens `managed/` and `recommended/` and never any
@@ -20,6 +21,8 @@ these files also apply to any other Chromium-family browser on the host.
 | `my.programs.helium.homepage` | `null` | `HomepageLocation` + `ShowHomeButton` (recommended) |
 | `my.programs.helium.defaultSearch` | `null` | `duckduckgo`/`startpage`/`brave`/`kagi`/`google`/`ecosia`/`qwant` |
 | `my.programs.helium.bookmarksBar` | `null` | `BookmarkBarEnabled` (recommended) |
+| `my.programs.helium.bookmarks` | `[]` | Bookmarks pinned into a read-only `ManagedBookmarks` folder |
+| `my.programs.helium.bookmarksFolder` | `"Managed bookmarks"` | Folder title (`toplevel_name`) for `bookmarks` |
 
 ## Usage
 
@@ -34,8 +37,36 @@ my.programs.helium = {
   bookmarksBar = false;
   extensions = [ "aeblfdkhhhdcdjpifhhbdiojplfjncoa" ]; # 1Password
   policies."BrowserSignin" = 0;
+
+  bookmarks = [
+    { name = "NixOS"; url = "https://nixos.org/"; }
+    {
+      name = "Docs";
+      children = [
+        { name = "Nixpkgs"; url = "https://github.com/NixOS/nixpkgs"; }
+        { name = "NixOS manual"; url = "https://nixos.org/manual/nixos/stable/"; }
+      ];
+    }
+  ];
 };
 ```
+
+Every bookmark entry is either a URL leaf (`url`) or a folder (`children`) —
+exactly one, asserted by `tests.nix`. Folders nest arbitrarily.
+
+## Two bookmark channels
+
+Helium has exactly two ways to get bookmarks from Nix; pick by ownership:
+
+| Channel | Option | Scope | Editable | Reaches an existing profile |
+|---|---|---|---|---|
+| Managed policy | `my.programs.helium.bookmarks` (here) | system (`/etc`, all users) | no — `"unmodifiable": "managed"` | **yes** |
+| Profile seed | `my.programs.helium.initialBookmarks` (`modules/home/helium`) | one user | yes | no — fresh profiles only |
+
+Use the policy channel for reference links that must always be there; use the
+seed channel for the user's own starting set. Both accept the same shape
+(`modules/nixos/helium/bookmarks.nix` renders both, and the home module imports
+that file).
 
 ## Checking it took effect
 
@@ -44,14 +75,20 @@ my.programs.helium = {
 - The loader runs early: a `RestoreOnStartup`/`RestoreOnStartupURLs` policy
   changed the tabs of a fresh profile in testing, so startup-time policies are
   picked up before navigation.
+- Without the UI, drive the **unwrapped** binary (`…/opt/helium/helium`, see
+  GOTCHAS on the wrapper's literal flag argument) with `--ozone-platform=headless
+  --remote-debugging-port=…` and read the bookmark model from a throwaway
+  unpacked extension (`chrome.bookmarks.getTree()`). Managed entries report
+  `"unmodifiable": "managed"`; verified against Helium 0.22.7.1 / Chromium 158.
 
 ## What is *not* configurable here
 
 - **Helium's own UI settings** (`helium.browser.layout` = 0 classic / 1 compact
   / 2 vertical, `zen_mode`, `ui_density`, `centered_location_bar`, …) are normal
   profile prefs, not policies. Helium does not read
-  `/etc/chromium/initial_preferences`, so they cannot be seeded for new
-  profiles either — set them once in `helium://settings → Appearance`.
+  `/etc/chromium/initial_preferences` (verified with `strace`), so they cannot be
+  seeded system-wide — the home module's `initialPrefs` writes them straight into
+  a fresh profile instead, once.
 - **Password manager** is patched out upstream
   (`patches/helium/core/disable-password-manager.patch`); use the 1Password
   extension.

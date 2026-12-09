@@ -187,7 +187,7 @@ development, minimal, server).
 | `theming/` | Central colour infrastructure — resolves one scheme into `my.theming.colors` / `my.theming.lib` |
 | `stylix/` | Stylix theming framework integration — feeds `my.theming.colors.base16` to stylix |
 | `mouse/` | Mouse acceleration via the maccel kernel module with GNOME integration |
-| `helium/` | System-level Helium defaults: Chrome Enterprise policies, force-installed extensions, search/homepage |
+| `helium/` | System-level Helium defaults: Chrome Enterprise policies, force-installed extensions, managed bookmarks, search/homepage |
 | `remote-gui/` | Virtual X display (Xvfb) shared via x11vnc to view headless GUI apps |
 | `_1password/` | 1Password desktop app, CLI, and SSH agent integration |
 
@@ -310,7 +310,7 @@ Home Manager modules for user-level configuration.
 | `ghostty/` | Ghostty terminal emulator with themes, keybindings, settings |
 | `gnome-extension/` | Declarative custom GNOME Shell extensions |
 | `goals/` | Personal goals tracker with MCP behavioral traits |
-| `helium/` | Helium browser (Chromium, no Google services) with flags and policies |
+| `helium/` | Helium browser (Chromium, no Google services) with flags, policies and the one-time profile seed |
 | `helix-ide/` | Helix editor + Zellij terminal multiplexer IDE |
 | `kanshi/` | Kanshi Wayland output management daemon |
 | `losslesscut/` | LosslessCut video/audio trimming without re-encoding |

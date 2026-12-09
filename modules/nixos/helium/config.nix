@@ -3,6 +3,8 @@
 let
   cfg = config.my.programs.helium;
 
+  bookmarksLib = import ./bookmarks.nix { inherit lib; };
+
   # Search-engine presets: Chromium wants a search URL and (optionally) an
   # OpenSearch-compatible suggest URL. Engines without a compatible endpoint
   # simply omit `suggestUrl` — suggestions are then disabled, search still works.
@@ -41,13 +43,16 @@ let
     };
   };
 
-  # Locked policies: user policies plus force-installed extensions, merged so a
-  # user-supplied ExtensionSettings entry keeps its per-extension overrides.
+  # Locked policies: user policies plus force-installed extensions and the
+  # managed bookmark folder, merged so a user-supplied ExtensionSettings entry
+  # keeps its per-extension overrides.
   managed = cfg.policies // lib.optionalAttrs (cfg.extensions != [ ]) {
     ExtensionSettings = (cfg.policies.ExtensionSettings or { }) // lib.genAttrs cfg.extensions (_: {
       installation_mode = "force_installed";
       update_url = "https://clients2.google.com/service/update2/crx";
     });
+  } // lib.optionalAttrs (cfg.bookmarks != [ ]) {
+    ManagedBookmarks = bookmarksLib.toManagedPolicy cfg.bookmarksFolder cfg.bookmarks;
   };
 
   searchPolicies =

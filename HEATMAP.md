@@ -274,6 +274,11 @@ day-to-day use — each module's `options.nix` remains the exhaustive source.
 | `my.programs.helium.homepage` | nullOr str | `null` | `HomepageLocation` + `ShowHomeButton` |
 | `my.programs.helium.defaultSearch` | nullOr enum | `null` | Recommended `DefaultSearchProvider*` (duckduckgo/startpage/brave/kagi/google/ecosia/qwant) |
 | `my.programs.helium.bookmarksBar` | nullOr bool | `null` | `BookmarkBarEnabled` |
+| `my.programs.helium.bookmarks` | list of {name,url,children} | `[]` | Read-only `ManagedBookmarks` folder, present in every profile (incl. existing ones) |
+| `my.programs.helium.bookmarksFolder` | str | `"Managed bookmarks"` | `toplevel_name` of the managed folder |
+| `my.programs.helium.profileDir` | str | `''${config.xdg.configHome}/net.imput.helium` | Profile dir the per-user seeds write into |
+| `my.programs.helium.initialPrefs` | attrs | `{}` | Chromium prefs seeded into `Default/Preferences` — fresh profile only |
+| `my.programs.helium.initialBookmarks` | list of {name,url,children} | `[]` | Editable bookmarks seeded into the bar — fresh profile only |
 | `my.programs.helium.defaultBrowser` | bool | `false` | Make Helium the http(s)/HTML handler (mkForce over `my.system.userDefaults`) |
 | `my.programs.qutebrowser.enable` | bool | `false` | qutebrowser with 1Password userscript + Google sign-in UA fix |
 | `my.programs.qutebrowser.onePassword.enable` | bool | `true` | Install/bind the 1Password `op` userscript |

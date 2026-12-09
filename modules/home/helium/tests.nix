@@ -4,6 +4,9 @@
 { config, lib, ... }:
 let
   cfg = config.my.programs.helium;
+
+  bookmarksLib = import ../../nixos/helium/bookmarks.nix { inherit lib; };
+  seedsProfile = cfg.initialPrefs != { } || cfg.initialBookmarks != [ ];
 in
 {
   config = lib.mkIf cfg.enable {
@@ -15,6 +18,14 @@ in
       {
         assertion = lib.getName cfg.package == "helium";
         message = "my.programs.helium.package must be a Helium derivation (pname 'helium').";
+      }
+      {
+        assertion = bookmarksLib.isWellFormed cfg.initialBookmarks;
+        message = "my.programs.helium.initialBookmarks: every entry needs exactly one of `url` (a bookmark) or `children` (a folder).";
+      }
+      {
+        assertion = seedsProfile == (config.home.activation ? seedHeliumProfile);
+        message = "my.programs.helium: the profile seed runs only when `initialPrefs` or `initialBookmarks` is set (an empty activation script would be dead weight).";
       }
     ];
   };

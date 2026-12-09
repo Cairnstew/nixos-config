@@ -14,6 +14,9 @@ let
     if builtins.hasAttr recommendedPath etc then (builtins.getAttr recommendedPath etc).text else "";
 
   isExtensionId = id: builtins.stringLength id == 32 && builtins.match "[a-p]+" id != null;
+
+  bookmarksLib = import ./bookmarks.nix { inherit lib; };
+  managedBookmarks = (builtins.fromJSON managedText).ManagedBookmarks or [ ];
 in
 {
   assertions = [
@@ -45,6 +48,16 @@ in
     {
       assertion = cfg.bookmarksBar == null || (builtins.fromJSON recommendedText) ? BookmarkBarEnabled;
       message = "my.programs.helium.bookmarksBar: the recommended policy file is missing BookmarkBarEnabled.";
+    }
+    {
+      assertion = bookmarksLib.isWellFormed cfg.bookmarks;
+      message = "my.programs.helium.bookmarks: every entry needs exactly one of `url` (a bookmark) or `children` (a folder).";
+    }
+    {
+      assertion =
+        cfg.bookmarks == [ ]
+        || ((builtins.head managedBookmarks).toplevel_name or null) == cfg.bookmarksFolder;
+      message = "my.programs.helium.bookmarks: the managed policy file is missing the `toplevel_name` element that opens the ManagedBookmarks list.";
     }
   ];
 }

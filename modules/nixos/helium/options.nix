@@ -9,6 +9,9 @@
 { config, lib, ... }:
 let
   inherit (lib) mkOption types;
+
+  # Shared with modules/home/helium so both bookmark channels take one shape.
+  bookmarks = import ./bookmarks.nix { inherit lib; };
 in
 {
   options.my.programs.helium = {
@@ -96,6 +99,42 @@ in
       description = ''
         Whether the bookmarks bar is shown (`BookmarkBarEnabled`), as a
         recommended policy.
+      '';
+    };
+
+    bookmarks = mkOption {
+      type = bookmarks.type;
+      default = [ ];
+      example = lib.literalExpression ''
+        [
+          { name = "NixOS"; url = "https://nixos.org/"; }
+          {
+            name = "Docs";
+            children = [
+              { name = "Nixpkgs"; url = "https://github.com/NixOS/nixpkgs"; }
+            ];
+          }
+        ]
+      '';
+      description = ''
+        Bookmarks pinned into a read-only **Managed bookmarks** folder
+        (`ManagedBookmarks` policy). Every entry is created with
+        `"unmodifiable": "managed"`: it cannot be edited or deleted from the
+        browser, and it reappears in every profile — including an existing one,
+        which is why this is the channel to use for reference links.
+
+        This is the *only* bookmark channel that reaches a profile that already
+        exists. For editable, user-owned bookmarks on a fresh profile see
+        {option}`my.programs.helium.initialBookmarks` in `modules/home/helium`.
+      '';
+    };
+
+    bookmarksFolder = mkOption {
+      type = types.str;
+      default = "Managed bookmarks";
+      description = ''
+        Title of the folder {option}`my.programs.helium.bookmarks` is pinned
+        under (`toplevel_name`). Ignored when `bookmarks` is empty.
       '';
     };
   };
