@@ -70,6 +70,21 @@ verify-live *args:
 wayland-state *args:
     @tools/wayland-state.sh {{ args }}
 
+# Search GOTCHAS.md by keyword with bounded output (title + first lines).
+gotcha *args:
+    @python3 tools/gotcha.py {{ args }}
+
+# Report the opencode DB dead-byte split; --apply drops legacy part/message + VACUUM.
+db-maintenance *args:
+    @tools/opencode-db-maintenance.sh {{ args }}
+
+# Full local gate: format (CI scope), flake eval, nixtests, git preflight.
+check-all:
+    find . -name '*.nix' -not -path './.git/*' -not -path '*/node_modules/*' -not -path './secrets/*' -not -path './templates/*' -not -path './result*' -print0 | xargs -0 nixpkgs-fmt --check
+    nix flake check --no-build
+    nix run .#nixtests-run
+    tools/git-preflight.sh --base HEAD
+
 # ── Activation ───────────────────────────────────────────────────────────────
 
 # Activate local configuration
