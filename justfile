@@ -34,6 +34,11 @@ lens *args:
 proposals *args:
     @tools/proposals.sh {{ args }}
 
+# Resolve an append-only log conflict (keep HEAD, re-append the other block).
+# e.g. just resolve-log-conflict GOTCHAS.md --dry-run
+resolve-log-conflict file *args:
+    @python3 tools/resolve-log-conflict.py {{ file }} {{ args }}
+
 # ── Activation ───────────────────────────────────────────────────────────────
 
 # Activate local configuration
