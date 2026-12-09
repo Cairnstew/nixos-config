@@ -61,6 +61,11 @@ app-script *args:
 module-eval *args:
     @tools/module-eval.sh {{ args }}
 
+# Post-activate check: units, ports, HTTP, GPU, tailscale serve.
+# e.g. just verify-live --host server --unit docker-ollama --port 11434 --gpu
+verify-live *args:
+    @tools/verify-live.sh {{ args }}
+
 # ── Activation ───────────────────────────────────────────────────────────────
 
 # Activate local configuration
