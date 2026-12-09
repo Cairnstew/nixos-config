@@ -18,10 +18,11 @@ local dev loop. Every number below is from this run; repro commands are in §8.
 
 ## 0. TL;DR
 
-1. **The agent tool surface is ~190 tools, and ~173 of them are MCP tools that were
-   called 0 times in 30 days.** Fifteen MCP servers are spawned eagerly for every
-   opencode session (39 processes, **2.56 GiB RSS**, three `npx -y` fetches), on every
-   host, for every agent. This is the single largest agent-usage cost in the repo.
+1. **The agent tool surface is ~195 tools, and ~175 of them are MCP tools that are
+   effectively unused (one `fetch` call in 30 days).** Sixteen MCP servers are spawned
+   eagerly for every opencode session (39 MCP-related processes, **2.56 GiB RSS**,
+   three live `npx -y` fetches), on every host, for every agent. This is the single
+   largest agent-usage cost in the repo.
 2. **Two tool-registration layers disagree.** `programs.mcp.servers` (11 servers) and
    `my.programs.opencode.mcp` (8 servers, overlapping `github`/`memory`) both feed the
    same config, and `.opencode/tools/{nix-eval,nix-hosts}.ts` are stale duplicates of
@@ -70,15 +71,17 @@ that file as a snapshot; check `just proposals` before acting on it.
   `google-calendar`, `memory`, `nixos`, `playwright`, `sequential-thinking`, `time`)
   plus 8 from `my.programs.opencode.mcp` (`apify`, `diagrams`, `github`, `memory`,
   `modrinth`, `nix-graph`, `pdf-mcp`, `steam`), with `github`/`memory` in both.
-- The live tool catalog for this session exposes **~190 tools**; ~173 come from 15 MCP
+- The live tool catalog for this session exposes **~195 tools**; ~175 come from 16 MCP
   servers (GitHub alone exposes 49). Built-ins + repo tools are ~20.
-- **30-day tool histogram in this repo's sessions: zero MCP calls** (the only non-core
-  name is `fetch`, once). All-time usage confirms the tools *can* work
+- **30-day tool histogram in this repo's sessions: one MCP call** (the `fetch` server,
+  once). All-time usage confirms the tools *can* work
   (`github_search_code` 195, `nixos_nix` 283, `modrinth_*` 485) — they are simply idle
   in the current workflow.
-- Process table at audit time: **39 MCP-ish processes, 2.56 GiB total RSS**, including
-  Chromium for `playwright`, two `pdf-mcp` venvs, `mcp-nixos`, `diagrams`, `time`,
-  `fetch`, `steam-mcp`, `google-calendar-mcp`, `better-email-mcp`.
+- Process table at audit time: **39 MCP-related processes, 2.56 GiB total RSS across
+  the three running opencode servers** (the count includes a couple of servers owned by
+  other sessions), including Chromium for `playwright`, two `pdf-mcp` venvs,
+  `mcp-nixos`, `diagrams`, `time`, `fetch`, `steam-mcp`, `google-calendar-mcp`,
+  `better-email-mcp`.
 - Three servers are fetched with `npx -y` at session start (`@praeses/steam-mcp`,
   `@n24q02m/better-email-mcp`, `@cocal/google-calendar-mcp`) — network + unpinned
   supply chain on every spawn.
@@ -227,8 +230,8 @@ Either delete the project duplicates or rename them; do not leave two `nix-eval`
   `EFFICIENCY-PROPOSALS.md`).
 - Every host imports the same flat 94-entry list (`modules/nixos/common.nix:24-176`):
   `wsl`/`minimal`/`oracle` instantiate hyprland, gnome, houdini, comfyui, steam,
-  jellyfin, the *arr stack, game servers, proxy and monitoring graphs. 113 modules ship
-  `assertions`, so each host evaluates all of them. Splitting `common.nix` into a
+  jellyfin, the *arr stack, game servers, proxy and monitoring graphs. 111 modules ship
+  `tests.nix` files (mostly `assertions`), so each host evaluates all of them. Splitting `common.nix` into a
   `core` + opt-in domains is the largest eval win and removes the class of
   `nix flake check` OOM recorded in `GOTCHAS.md` (2026-10-19).
 - Three `perSystem` modules re-instantiate every host graph for a package build:
