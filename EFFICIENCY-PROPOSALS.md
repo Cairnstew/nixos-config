@@ -40,6 +40,7 @@ Rules:
 
 
 ## 2026-09-25 — single-suite nixtest scoping recipe to collapse repeated full-suite runs while iterating one test
+- **Status**: adopted — `just nixtest-only <suite>` / `nixtest-list` (`tools/nixtest-filter.py`), 2026-12-09; runs the named suites only instead of the full 61-test sweep.
 
 - **Idea**: a `just nixtest <suite-regex>` recipe (in `justfile`) — or at minimum a documented one-liner in `modules/flake-parts/nixtest.nix` — that runs `nix run .#nixtests-run -- -s '<everything-else-regex>'` so an agent iterating one suite (e.g. `fork-tests`) doesn't re-run the whole 6-suite/14-test runner. nixtest only ships `-s/--skip` (verified `nix run .#nixtests-run -- --help`; no positive filter), so the recipe must invert the regex; a suite filter would be: `-s 'core|model-fallback|select|slices'` to run only fork+vendor suites.
 - **Evidence** (this session `ses_f2ac3912dffei7djBnMcG4QMJE` via `opencode.db`: cost $0.127 / 331K in / 71K out / 361 parts / 101 tool calls): the hardening task ran `nix run .#nixtests-run` **4×** iterating a single suite (fork-tests) while creating the new vendor-guard suite — each invocation rebuilt+ran all 14 tests when only 1-2 mattered. The `-s` flag works today (the app forwards args), so the ask is a one-line recipe + doc, not new tooling. Related: `nix flake check` never runs nixtests at all (GOTCHAS 2026-09-25 entry) — the same recipe should be the documented "suite gate" after vendored-artifact/fork changes.

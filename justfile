@@ -144,6 +144,19 @@ template-init name:
 nixtest:
     nix run .#nixtests-run
 
+# Run only the named nixtest suite(s); the rest are skipped by test name.
+# e.g. just nixtest-only core-tests
+#      just nixtest-only core-tests opencode-model-fallback-tests
+nixtest-only +suites:
+    @json=$(nix build .#nixtests --no-link --print-out-paths 2>/dev/null | tail -1); \
+    skip=$(python3 tools/nixtest-filter.py "$json" {{ suites }}); \
+    if [ -n "$skip" ]; then nix run .#nixtests-run -- -s "$skip"; else nix run .#nixtests-run; fi
+
+# List the available nixtest suite names
+nixtest-list:
+    @json=$(nix build .#nixtests --no-link --print-out-paths 2>/dev/null | tail -1); \
+    python3 tools/nixtest-filter.py --list "$json"
+
 # Update nixtest snapshots (after reviewing changes)
 nixtest-update:
     nix run .#nixtests-run -- --update-snapshots
