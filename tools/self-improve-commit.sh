@@ -140,9 +140,11 @@ in_allowlist() {
     # RHS unquoted: in bash [[ ]], an unquoted right-hand side is a pattern, so
     # the glob entries ('commands/*.md' etc.) actually match. Quoting it ("$g")
     # forces a literal string compare and silently rejects every glob entry.
+    # shellcheck disable=SC2053  # intentional glob match
     if [[ "$p" == $g ]]; then return 0; fi
   done
   for g in "${AGENT_MD_GLOBS[@]}"; do
+    # shellcheck disable=SC2053  # intentional glob match
     if [[ "$p" == $g ]]; then return 0; fi
   done
   return 1

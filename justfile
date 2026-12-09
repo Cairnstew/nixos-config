@@ -84,6 +84,11 @@ check-all:
     nix flake check --no-build
     nix run .#nixtests-run
     tools/git-preflight.sh --base HEAD
+    tools/test-self-improve-commit.sh
+
+# shellcheck the repo's standalone tool/script files (via the devshell).
+shell-lint:
+    nix develop --command shellcheck -x tools/*.sh scripts/*.sh
 
 # ── Activation ───────────────────────────────────────────────────────────────
 
