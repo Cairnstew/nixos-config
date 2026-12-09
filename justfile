@@ -66,6 +66,10 @@ module-eval *args:
 verify-live *args:
     @tools/verify-live.sh {{ args }}
 
+# One JSON view of Hyprland monitors/workspaces/clients (run inside Hyprland).
+wayland-state *args:
+    @tools/wayland-state.sh {{ args }}
+
 # ── Activation ───────────────────────────────────────────────────────────────
 
 # Activate local configuration
