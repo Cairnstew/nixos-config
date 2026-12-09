@@ -807,3 +807,16 @@ style tool/skill/command injection from flake inputs.
   exit code. Remember the lock indirection (GOTCHAS.md:1962): a bare
   `.nodes.<input>` read can report a stale copy and make a successful update
   look like a no-op.
+
+### 2026-12-09 — §11.4: `moved` is also a closed proposal status, and `just proposals` hides it
+- Lesson: this section enumerates the closed statuses as "adopted, stale,
+  duplicate, merged, superseded" and says "missing status = open". A proposal
+  added the previous day (the `colibri-run` helper) did not appear in
+  `just proposals`; grepping the file found `- **Status**: moved` on it
+  (`EFFICIENCY-PROPOSALS.md:387`), injected during triage because local-LLM
+  engine benchmarking is not nixos-config tooling. `moved` is used 12 times
+  in that file and was the only status that hid entries while being absent
+  from this list, so the omission reads as "the tool lost my entry".
+- Fix: count `moved` as closed too. When an entry is missing from
+  `just proposals`, grep the file for its heading and read the
+  `- **Status**:` line before concluding the tool or the file is broken.
