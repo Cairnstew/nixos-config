@@ -122,9 +122,11 @@ tool is available; otherwise it reports that the lens is unavailable.
 
 `GOTCHAS.md`, `EFFICIENCY-PROPOSALS.md`, and RUN LOGs are append-only, so a
 rebase/merge conflict is deterministic: **keep the HEAD side verbatim, re-append
-the other side's block after it**, separated by `---`. Verify with
-`grep -c '^## '` / `grep -c '^### '` before and after so a dropped block is
-caught. For a `.nix` file "keep HEAD" is the wrong move — resolve it like code.
+the other side's block after it**, separated by `---`. Run
+`just resolve-log-conflict <file>` (add `--dry-run` first) — it performs exactly
+that, prints the `##`/`###` heading balance it used, and refuses a file outside
+the append-only allow-list. For a `.nix` file "keep HEAD" is the wrong move —
+resolve it like code.
 
 ## 8. Final phrases (the guard scans for them)
 

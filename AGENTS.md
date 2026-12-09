@@ -27,7 +27,7 @@ Before doing anything in this repo, read these files in order:
 1. `STRUCTURE.md` — annotated repo tree; tells you what every file does and what flake output it maps to
 2. `HEATMAP.md` — exact files to read/edit for the 8 most common tasks, plus the full `my.*` Option Registry
 3. `SECRETS.md` — agenix secrets: catalog, consumption, encryption, nixos-unified integration
-4. `GOTCHAS.md` — known footguns and their fixes; check this before debugging any evaluation or build failure
+4. `GOTCHAS.md` — known footguns and their fixes; check this before debugging any evaluation or build failure. Search it with `just gotcha <regex>` (bounded output: title + first lines + line range) rather than reading the whole ~620 KB file.
 5. `modules/AGENT.md` — universal module structure, `my.*` namespace, and per-module conventions
 6. `configurations/AGENT.md` — host configuration conventions and profile usage
 7. `modules/flake-parts/README.md` — flake-parts layer documentation: identity options, `perSystem` vs `flake.*` outputs
