@@ -820,3 +820,22 @@ style tool/skill/command injection from flake inputs.
 - Fix: count `moved` as closed too. When an entry is missing from
   `just proposals`, grep the file for its heading and read the
   `- **Status**:` line before concluding the tool or the file is broken.
+
+### 2026-12-09 — `just lens` cannot run on the laptop: `python3` is not on PATH
+- Lesson: §11.4 says to run the efficiency lens with `just lens`
+  (`AGENTS.md:567`). On the laptop that recipe (`justfile:30-31`) exits 127 with
+  `@python3 tools/session-stats.py … / sh: line 1: python3: command not found`
+  — the host has no `python3` in `/run/current-system/sw/bin`, so every
+  python-backed recipe (`lens`, `resolve-log-conflict`) fails the same way.
+  The earlier RUN LOG entry (2026-09-16) claiming "python3 v3.51.2, always on
+  PATH" is stale.
+- Fix (record-only, `tools/` and `justfile` are outside the self-apply
+  allow-list): run the lens queries directly against
+  `~/.local/share/opencode/opencode.db` with the `sqlite3` CLI, which *is*
+  installed (`/etc/profiles/per-user/seanc/bin/sqlite3`). Use
+  `select json_extract(value,'$.name'), count(*) from session_message,
+  json_each(data,'$.content') where session_id='$OPENCODE_SESSION_ID' and
+  json_extract(value,'$.type')='tool' group by 1;` — the tool name is `name`,
+  and `tool`/`type`/`session_id` columns do not exist on `session_message` rows.
+  `nix-shell -p python3 --run 'python3 tools/session-stats.py'` is the workaround
+  when the full script is wanted.
