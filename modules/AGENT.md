@@ -724,3 +724,18 @@ the current mechanism.
   plain function file imported by both sides (`bookmarks.nix`, `{ lib }: { … }`)
   over duplicating an option type across the NixOS and Home Manager modules;
   it is not a module, so neither `default.nix` imports it.
+
+### 2026-12-09 — `packages/*` are perSystem outputs, not `pkgs.*` attributes; and `environment.etc.<name>.text` cannot carry a store path
+- Lesson: a NixOS profile referring to a repo package as `pkgs.onepassword-extension`
+  failed with `error: attribute 'onepassword-extension' missing`, and the earlier
+  name `pkgs.1password-extension` did not even parse (`undefined variable
+  'password-extension'` — an attribute name starting with a digit must be quoted
+  or avoided). Nothing in §2 or §3.1 says how a module reaches `packages/`.
+- Fix: repo packages live in `perSystem.packages`, so a NixOS module needs
+  `flake.inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.<name>`
+  (`modules/nixos/profiles/system/workstation.nix:62` binds it once as
+  `selfPkgs`); name new packages without a leading digit. Related, same run:
+  `environment.etc.<name>.text` rejects any string that references a store path
+  (`error: the string '…' is not allowed to refer to a store path`) — put the
+  generated file in `.source` and reference it by its `/etc` path instead
+  (`modules/nixos/helium/config.nix:142`).
