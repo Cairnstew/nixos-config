@@ -43,9 +43,29 @@ in
     my.virtualisation.docker.enable = lib.mkDefault true;
     # Duplicate of common.nix my.services.tailscale.enable (same mkDefault) — removed (G12)
 
+    # ── Browsers ───────────────────────────────────────────────────────────
+    # Helium (Chromium/ungoogled-based) is configured once for every
+    # workstation: system policies on this side because Helium only reads
+    # /etc/chromium/policies/… (modules/nixos/helium/README.md), the browser
+    # itself installed per-user by the home module (below).
+    my.programs.helium = {
+      bookmarksBar = lib.mkDefault false;
+      # Helium has no password manager and no sync, so 1Password is
+      # force-installed via Chrome policy instead.
+      extensions = lib.mkDefault [ "aeblfdkhhhdcdjpifhhbdiojplfjncoa" ];
+    };
+
     # ── Home Manager program defaults ─────────────────────────────────────
     home-manager.users.${username}.my.programs = {
       spotify.enable = lib.mkDefault true;
+      helium = {
+        enable = lib.mkDefault true;
+        # Chromium's cookie crypto backend. Needs a libsecret provider
+        # (`services.gnome.gnome-keyring`, only enabled by the GNOME desktop
+        # profile); without one Helium falls back to its built-in basic store,
+        # so the flag is inert but harmless on the Hyprland hosts.
+        flags = lib.mkDefault [ "--password-store=gnome-libsecret" ];
+      };
       discord.tui = {
         enable = lib.mkDefault false;
       };

@@ -23,6 +23,11 @@ these files also apply to any other Chromium-family browser on the host.
 
 ## Usage
 
+Both GUI hosts (desktop, laptop) inherit this block from
+`my.profiles.workstation` (`modules/nixos/profiles/system/workstation.nix`) —
+that profile is the single owner of the Helium defaults; a host only sets its
+own `my.programs.helium` entry to override them.
+
 ```nix
 my.programs.helium = {
   defaultSearch = "duckduckgo";

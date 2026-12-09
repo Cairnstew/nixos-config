@@ -405,17 +405,6 @@
 
   my.programs.proton.ge.enable = true;
 
-  # ── Helium browser defaults (system policies) ────────────────────────────
-  # Written to /etc/chromium/policies/recommended/ — the user can still change
-  # them in helium://settings. Helium has no built-in password manager and no
-  # sync, so 1Password's extension is force-installed instead. `defaultSearch`
-  # and `homepage` are left unset (Helium's new tab + bangs); set them here to
-  # pin a search engine.
-  my.programs.helium = {
-    bookmarksBar = false;
-    extensions = [ "aeblfdkhhhdcdjpifhhbdiojplfjncoa" ]; # 1Password
-  };
-
   # ── Jupyter ──────────────────────────────────────────────────────────────
   # The jupyter service user needs to traverse /home/seanc to reach
   # ~/Documents/jupyter_projects/. Mode 710 lets the users group
@@ -1414,18 +1403,8 @@
       # homeProfiles.desktop (profiles/home/config.nix:26-38) — only genuinely per-host
       # extras kept below. localsend/whatsapp-electron/youtube-music + direnv spotify
       # secretFiles moved to homeProfiles.desktop (recon D2/D3).
-
-      # Helium (Chromium/ungoogled-based) as a second browser — installed from the
-      # auto-bumped `helium` flake input (modules/home/helium/README.md). Firefox
-      # stays the default handler; flip `defaultBrowser = true` here to change that.
-      helium = {
-        enable = true;
-        # Encrypt cookies at rest with the desktop keyring (the GNOME profile
-        # enables gnome-keyring); Chromium otherwise falls back to a hardcoded
-        # key. System-level defaults/policies live in the `my.programs.helium`
-        # block further up this file.
-        flags = [ "--password-store=gnome-libsecret" ];
-      };
+      # Helium is enabled by my.profiles.workstation
+      # (modules/nixos/profiles/system/workstation.nix) for every workstation host.
 
       # Obsidian: point the pre-registered vault at the REAL vault dir (module default
       # is "Documents/Obsidian_Vault" underscore; the actual dir is "Obsidian Vault" with

@@ -41,6 +41,11 @@ my.programs.helium = {
 };
 ```
 
+Both GUI hosts get this block from `my.profiles.workstation`
+(`modules/nixos/profiles/system/workstation.nix`), which owns the shared
+`bookmarksBar` / `extensions` policies and the per-user `enable` + `flags`.
+A host only needs its own `my.programs.helium` entry to override those.
+
 ## Appearance (UI-only)
 
 Helium's own settings are profile prefs, not policies, and it does not read
