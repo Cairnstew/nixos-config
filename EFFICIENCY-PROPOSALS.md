@@ -19,10 +19,17 @@ Rules:
 - Proposals are ideas for a human (or a future session) to act on, not
   commitments. Anything ultimately adopted is built as normal task work, not via
   this log.
+- **Status convention:** each entry carries a `- **Status**: …` line. Missing =
+  `open`. Closed prefixes are `adopted`, `stale`, `duplicate`, `merged`,
+  `superseded`. Keep the open count under the cap (10) — `just proposals` lists
+  what is open and warns above it. An entry that is adopted or superseded stays in
+  the file for the audit trail; it just stops being open.
 
 ---
 
 ## 2026-09-22 — one-shot `git-commit` opencode command to collapse the 96-bash-call commit workflow
+
+- **Status**: adopted — `modules/home/opencode/commands/git-commit-push.md` (2026-09-22 workflow, later RUN LOG fixes applied in place).
 
 - **Idea**: a repo `git-commit` command (modules/home/opencode/commands/) that runs the whole commit workflow — status → `nix fmt` → stage (secrets-guard) → diff review → prefix commit → `nixpkgs-fmt --check`/`nix flake check --no-build` → push → `ci-monitor watch` — as one invocation with interactive confirmation gates, instead of the agent hand-executing every step.
 - **Evidence** (this session, `ses_f35510bb6ffelx0M1mWsyMujXg`, via `opencode.db`): 96 `bash` tool calls vs 7 `read` + 5 `edit`; cost $0.108 / 241K input / 48K output tokens. The dominant repeat cluster: `git status`/`git diff` (8+), `nixpkgs-fmt`/`nix shell nixpkgs#…` wrappers (5+), `git rebase --continue` + conflict grep/edit rounds (3 conflicts → ~12 calls), `gh run list`/`ci-monitor` + `export GH_TOKEN=…` bootstrap (6+). A command encoding the workflow + conflict-resolution loop (grep markers → keep-HEAD resolution → `GIT_EDITOR=true rebase --continue`) and the `GH_TOKEN`-from-ragenix bootstrap would collapse these into few calls per commit and make the pre-push gates deterministic instead of rediscovered each session.
@@ -48,6 +55,8 @@ Rules:
 ---
 
 ## 2026-09-29 — efficiency-lens query bootstrap (skill/command) so every SELF_IMPROVE session stops rediscovering the `opencode.db` schema
+
+- **Status**: adopted — `tools/session-stats.py` + `just lens` (2026-12-09; the 2026-11-10/11 `session-stats.py` proposals are its re-confirmations).
 
 - **Idea**: a small skill (or `just lens-stats [--session <id>]`) that runs the fixed query set the efficiency lens needs — locate the current session row (`session.cost` / `tokens_input` / `tokens_output` / `tokens_reasoning` / `tokens_cache_read` / `tokens_cache_write`), then the `part` tool-call histogram via `json_extract(data,'$.tool')`, then the top command prefixes via `json_extract(json_extract(data,'$.state.input'),'$.command')` — with the `session_id` resolved automatically from the most recently updated row.
 - **Evidence** (this session `ses_f13bedaeeffeTOlB9RhFXTFvsj` via `opencode.db`): **11 bash calls** went to `opencode.db` alone, of which ~6 were schema rediscovery (`.tables`, `PRAGMA table_info(session)`, `PRAGMA table_info(part)`, then trial `json_extract` paths) before the real four queries could run. Because `SELF_IMPROVE=true` is the default in `modules/home/opencode/agents/build.md:59`, this cost is paid **every session**, not just this one — the schema does not change, only the session id does.
@@ -91,6 +100,8 @@ Rules:
 ---
 
 ## 2026-10-08 — re-confirm `module-eval` (2026-10-05): the same hand-rolled `nixosSystem` harness, again for a dormant module
+
+- **Status**: duplicate — see 2026-10-05 `module-eval` (the measurement is kept, the ask is the same).
 
 - **Idea**: same as the 2026-10-05 `module-eval` proposal above — a `just module-eval <modules/nixos/<name>> [--enable <opt-path>] [--host <host>]` recipe producing the harness (`nixpkgs.lib.nixosSystem`; `specialArgs.flake = { inputs; config = import ./config.nix; }`; the module from `self.nixosModules.<name>`; a minimal `options.my.*` stub), printing failed assertions, generated unit names, and the rendered script for any generated-shell unit. This session adds two harness facts to bake in, each of which cost a full failed eval: **`nixpkgs.lib` has no `nixosSystem`** here — use `import (nixpkgs.outPath + "/nixos") { … }` — and that `import ./nixos` **rejects a `pkgs` argument**, so `allowUnfree` must go inside `configuration` (`nixpkgs.config.allowUnfree = true`).
 - **Evidence** (this session `ses_ee54886bdffeLyWamCURhXeh0O` via `opencode.db`: cost $0.081 / 175,146 in / 12,586 out / 36,842 reasoning / 8,398,208 cache-read; **68 tool calls = bash 33 / read 14 / edit 9 / grep 4**): **8 `nix eval` calls, 6 of them `nixosSystem` harness builds (18% of bash)**, for one module that is `enable = false` on every host, plus 4 `nix build`/`nix-store -r` calls to read a generated `ExecStartPre` script. Two of the six harness evals failed on the boilerplate facts above before the third ran. Same shape as the 2026-10-05 measurement (30/189, 16%) and the 2026-10-02 `theme-probe` undercurrent — the pattern has now recurred three sessions running.
@@ -161,6 +172,8 @@ Rules:
 ---
 
 ## 2026-10-25 — add a `node <Type>` action to the proposed ComfyUI helper: node *semantics*, not just node *presence*
+
+- **Status**: merged — extension of 2026-10-24 `comfyui-workflow`; build together or not at all.
 
 - **Idea**: extend the `comfyui-workflow` helper proposed above (2026-10-24) with `node <Type>` (or `nodes <regex>`) that answers "what does this installed node actually do?" in one call: the `/object_info` schema *plus* the resolved pack store path and the `class`/`define_schema` source slice (INPUT_TYPES defaults, `RETURN_TYPES`, and the flag that matters most for whether a node is usable in a shared workflow — `is_dev_only`/dev-only). A second action `list --provides <glob>` (e.g. `*List*`, `*Text*`) replaces the keyword-scrape of the 2,688-entry `/object_info` dump.
 - **Evidence** (this session `ses_e8ccb5551ffeouZTnmP4rVbra2` via `opencode.db`: cost $0.169 / 386,684 in / 32,892 out / 62,647 reasoning / 17,905,536 cache-read; **142 tool calls = bash 134 / edit 5 / read 2 / write 1**): ~12 `grep -rn "class <X>" -A 30 /nix/store/<pack>/…` calls reading node implementations (StringSelector's `#`-block split and `select % len`, `CR_XYList`'s comma split, `CR_XYIndex`'s `index -= 1`, `_IntOperations`' `is_dev_only`, `Number Operation`'s INT output slot), ~6 `find`/`grep -l` calls just to resolve which custom-node pack a node came from, and ~8 `/object_info` probes printing hand-picked field subsets. Two of the discovered *traps* (comma-split, 1-based index, dev-only) each cost a design iteration; the helper would have surfaced them from the `class` body in one call each.
@@ -233,6 +246,8 @@ Rules:
 
 ## 2026-10-30 — `tools/merge-task.sh <member> <task-id> <expected-file…>`: collapse the per-task merge-verification cycle
 
+- **Status**: superseded — the ensemble `team_merge` half was removed 2026-11-14; the `git show --stat` scope check belongs in the single-writer flow.
+
 - **Idea** *(superseded 2026-11-14: the ensemble plugin and its `team_merge`/`team_shutdown`/`team_spawn` cycle are removed; the remaining useful half is the `git show --stat` + diff-scan scope check, which a single-writer flow can run directly)*: one script that, for a finished builder, (a) asserts `git show --stat <sha>` equals the task's declared file list, (b) scans the diff for forbidden additions (`tested =`, `mkForce`, `secrets/`, `/run/agenix`), (c) runs `team_merge` + stages + commits with a supplied task-scoped message, and (d) prints the resulting commit hash. That replaces the repeated hand-run sequence `git show --stat --oneline <sha>` → read the diff → `grep -E "^\+.*(mkForce|tested|/run/agenix|secrets/)"` → `team_shutdown` → `team_merge` → `git add`/`git commit`, and makes the one-task-one-commit scope check mechanical instead of eyeballed.
 - **Evidence** (this session `ses_e7237a660ffekWLtRgOxwGjubo` via `opencode.db`: cost $1.199 / 7,236,064 in / 47,305 out / 48,413 reasoning / 18,641,664 cache-read; **151 tool calls**, bash 76 / team_results 14 / team_spawn 13 / read 12 / team_shutdown 10 / team_merge 7): the merge-verification cycle ran **8 times** (T1-T8), each repeating the same six-step sequence; roughly 40 of the 76 bash calls were that cycle. A secondary, smaller idea from the same data: `tools/eval-invariant.sh --host <h> --paths a,b,c` that snapshots the JSON before/after and diffs it — builders re-ran that 18-eval pattern per task and the lead re-ran it twice by hand.
 - **NOT built this session** (proposal-only).
@@ -241,6 +256,8 @@ Rules:
 
 ## 2026-11-10 — `tools/session-stats.py`: collapse the schema-discovery loop the efficiency lens re-runs every session
 
+- **Status**: adopted — `tools/session-stats.py` + `just lens` (2026-12-09).
+
 - **Idea**: one script that prints a single JSON object for the current (or `--session <id>`) session — `cost`, `tokens_{input,output,reasoning,cache_read,cache_write}`, message/step counts, and a per-tool call histogram — reading `session_v2` + `session_message` (the live tables) and falling back to the legacy `session`/`part` pair only when the new ones are empty. It would also serve `tools/self-improve-commit.sh --session-id` callers, which need the same session id today by hand.
 - **Evidence** (this session `ses_e3b9f0e24ffe3UZ4GJi3pAhUpl` via `opencode.db`: cost $0.00 on the free model, 78,266 in / 6,670 out / 11,484 reasoning / 2,432,384 cache-read; **54 tool calls = shell 46, read 4, grep 2, glob 1, question 1**): deriving those numbers took **five** ad-hoc `python3` queries because the table names in the lens instructions are stale — `session` returns only rows up to 2026-11-02, `part` and `session_part` return **0** rows for the current session, and the live data is in `session_v2` (44 `session_message` rows, tool calls as `content[].type == "tool"` blocks). Every future pass repeats exactly that discovery.
 - **NOT built this session** (proposal-only). Companion staleness note (record-only, `modules/home/opencode/agents/build.md` is not on the self-improve allow-list): the lens text points at `session.cost` and the `part` table; it should name `session_v2` / `session_message`.
@@ -248,6 +265,8 @@ Rules:
 ---
 
 ## 2026-11-11 — re-confirm `session-stats.py` (2026-11-10): the lens still names `session`/`part`, which are empty for a live session
+
+- **Status**: duplicate — see 2026-11-10 (the `session_part` empty-on-live caveat is folded into the helper).
 
 - **Idea**: same as the 2026-11-10 `tools/session-stats.py` proposal above — one call returning `cost` / `tokens_*` / per-tool histogram for the current session, preferring `session_v2` (and `session_message`) and only falling back to `session`/`part`. This session adds one fact worth baking in: **`session_part` also returns 0 rows for a live session** (only `session_v2` had the row, and `part`/`session_part` fill at flush), so a helper must treat "empty part table" as "not flushed yet", not as "no tool calls".
 - **Evidence** (this session `ses_e33595a27ffeb8AY5rJbsRYyWR` via `opencode.db`): cost $0.0 on the free model, 47,585 in / 4,934 out / 5,585 reasoning / 762,880 cache-read / 1,996 cache-write; **6 shell calls hit `opencode.db`**, of which **4 were schema/table rediscovery** — `SELECT … FROM session` returned nothing, `.tables` + `PRAGMA table_info` on both `session` and `part`, a retry against `session_v2`, then `part` and `session_part` both counting **0** rows before the real numbers came out of `session_v2`. Two consecutive sessions have now paid this; the queries themselves are fixed and cheap, only the table names move.
@@ -351,6 +370,8 @@ Rules:
 
 ## 2026-09-29 — put `poppler-utils`/`unzip`/`python3`/`ripgrep`/`fd` on the user profile so agent shells stop hunting store paths
 
+- **Status**: adopted (partial) — `modules/home/core/tools.nix` adds `fd`/`unzip`/`shellcheck`/`shfmt`/`hyperfine`/`nix-tree`; `poppler-utils`/`python3`/`ripgrep` were already on the profile by 2026-12-09 (`pdftotext`, `python3` present; `rg` shipped by a package).
+
 - **Idea**: add those five to an always-on `home.packages` block (not a gated one like `my.programs.goals`), so a bare agent shell can call `pdftotext`/`unzip`/`python3`/`rg`/`fd` directly instead of every session re-deriving a toolchain. The 2026-09-22 entry above only mentioned `home.packages` in passing; this proposes it on its own, with numbers.
 - **Evidence** (this session, `ses_f134aca90ffeVPtphu4gj837qE`, counted from `opencode.db` `part` rows where `type='tool'`): 156 `bash` calls / 233 tool calls total (cost $0, 651K input / 51K output / 74K reasoning tokens). Toolchain-only cluster: **15** calls hand-assembling `PT=/nix/store/…-poppler-utils…/bin/pdftotext`, **20** `nix develop -c …` bootstraps whose only purpose was getting `just`+tools onto PATH, **10** `command -v` probes — ≈45 calls (29% of bash) that exist solely because `/etc/profiles/per-user/seanc/bin` (58 entries) has none of them while `sqlite3 perl just direnv jq` are present. Root cause of the stale "always on PATH" belief: `python3` only reaches `home.packages` through `modules/home/goals/config.nix:9` behind `mkIf cfg.enable`, so it vanishes when goals is off.
 - **NOT built this session** (proposal-only — a `home.packages` edit is config, and the session's self-improve allow-list excludes it). Payoff once applied: `pdftotext -f N -l N` and `unzip` become one direct call, the store-path hunt disappears, `nix develop -c` drops to a rare fallback, and `tools/vault`'s `nix run .#vault` self-re-exec becomes a safety net instead of the load-bearing path (GOTCHAS.md:13).
@@ -358,6 +379,8 @@ Rules:
 ---
 
 ## 2026-09-29 — `warn-dirty = false` in `nix.settings` to delete the per-call "Git tree is dirty" filters
+
+- **Status**: adopted — `modules/nixos/nix.nix` sets `warn-dirty = lib.mkDefault false` (2026-12-09).
 
 - **Idea**: one line in the existing `settings` block at `modules/nixos/nix.nix:39` — `warn-dirty = false;` (freeform `nix.settings` writes it straight into `/etc/nix/nix.conf`) — so flake commands stop emitting `warning: Git tree is dirty` and the agent stops appending `grep -v "warning: Git…"` to every `nix build`/`nix develop`/`nix flake check` just to keep the output parseable.
 - **Evidence** (same session/DB): **19** of the 156 bash calls contain `grep -v "warning: Git…"`, **6** more filter `will be built`/`copying path` noise; `nix config show warn-dirty` → `true` on nix 2.34.8 (run this session) and `/etc/nix/nix.conf` carries no `warn-dirty` line. Trade-off: the dirty-tree warning is a real reproducibility signal for release builds — if that matters, scope it to the agent environment (`NIX_CONFIG='warn-dirty=false'`) instead of the system-wide option.

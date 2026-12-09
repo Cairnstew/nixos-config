@@ -15,6 +15,25 @@ check:
 fmt:
     nix fmt
 
+# Check formatting without rewriting (explicit paths only — see GOTCHAS on `nix fmt <paths>`)
+fmt-check:
+    nix fmt -- --check
+
+# Evaluate one host's system closure without building it.
+# e.g. just eval desktop
+eval host:
+    nix eval --raw .#nixosConfigurations.{{ host }}.config.system.build.toplevel.drvPath
+
+# One-shot stats for an opencode session (default: current/newest).
+# Collapses the SELF_IMPROVE efficiency-lens DB queries; JSON output.
+# e.g. just lens --pretty, just lens --session ses_... --top 5
+lens *args:
+    @python3 tools/session-stats.py {{ args }}
+
+# List open efficiency proposals (cap 10); `--all` shows closed ones too.
+proposals *args:
+    @tools/proposals.sh {{ args }}
+
 # ── Activation ───────────────────────────────────────────────────────────────
 
 # Activate local configuration
