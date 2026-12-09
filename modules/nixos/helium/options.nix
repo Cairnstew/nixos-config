@@ -59,6 +59,33 @@ in
         `ExtensionSettings` policy (Helium proxies installs via its own
         extension service). The ID is the 32-character `[a-p]` string in the
         extension's store URL.
+
+        **This does not install anything in Helium.** Its extension updater asks
+        the store for an update manifest without a `prodversion`, the store
+        answers `status="noupdate"`, and the extension never downloads (see
+        GOTCHAS.md). Use {option}`my.programs.helium.pinnedExtensions` for
+        Helium; this option still works for other Chromium-family browsers that
+        share `/etc/chromium/policies`.
+      '';
+    };
+
+    pinnedExtensions = mkOption {
+      type = types.listOf types.package;
+      default = [ ];
+      example = lib.literalExpression "[ self.packages.\${system}.onepassword-extension ]";
+      description = ''
+        Extensions installed from a **pinned CRX in the Nix store**,
+        force-installed through `ExtensionSettings` with a `file://` update
+        manifest.
+
+        This is the channel that works in Helium: the CRX is fetched at build
+        time, installed from the store, keeps its Web Store extension ID (so
+        allow-lists such as 1Password's native messaging host still match) and
+        updates whenever the pin is bumped.
+
+        Each package must expose `id` (the Web Store ID) and `version` — a
+        `fetchurl` with `passthru.id` and a `version` does exactly that, see
+        `packages/onepassword-extension.nix`.
       '';
     };
 

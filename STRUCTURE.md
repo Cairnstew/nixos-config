@@ -378,6 +378,7 @@ Custom packages exposed via the flake.
 | `nix-template-selector.nix` | Interactive Nix flake template selector (fzf) |
 | `o3de/` | O3DE (Open 3D Engine) package (CMake overlay, nixpkgs-stable Python 3.10) |
 | `o3de.nix` | O3DE package entry point |
+| `onepassword-extension.nix` | 1Password browser extension as a pinned CRX (Helium's only working extension channel) |
 | `opencode-models/` | Query model pricing, limits, and capabilities from models.dev |
 | `pdf-mcp/` | PDF RAG MCP server with hybrid search, tables, images, OCR, charts |
 | `python-mcp1/` | MCP SDK 1.x line (for fastmcp 3.x) |

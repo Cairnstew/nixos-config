@@ -6,6 +6,9 @@ let
   # Get preferences from flake config for defaults
   prefs = flake.config.preferences or { };
   inherit (flake.config.me) username;
+
+  # Repo packages (`packages/`) are perSystem outputs, not nixpkgs attributes.
+  selfPkgs = flake.inputs.self.packages.${pkgs.stdenv.hostPlatform.system};
 in
 {
   config = lib.mkIf cfg.enable {
@@ -51,8 +54,12 @@ in
     my.programs.helium = {
       bookmarksBar = lib.mkDefault false;
       # Helium has no password manager and no sync, so 1Password is
-      # force-installed via Chrome policy instead.
-      extensions = lib.mkDefault [ "aeblfdkhhhdcdjpifhhbdiojplfjncoa" ];
+      # force-installed by policy instead. It must be a pinned CRX, not a Web
+      # Store ID: Helium's extension updater omits `prodversion`, the store
+      # answers `status="noupdate"`, so a Web Store force-install installs
+      # nothing (GOTCHAS.md). The pinned CRX keeps the store extension ID, so
+      # 1Password's native messaging host still matches.
+      pinnedExtensions = lib.mkDefault [ selfPkgs.onepassword-extension ];
     };
 
     # ── Home Manager program defaults ─────────────────────────────────────

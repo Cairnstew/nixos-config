@@ -1,5 +1,5 @@
 # modules/nixos/helium/config.nix
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   cfg = config.my.programs.helium;
 
@@ -43,15 +43,56 @@ let
     };
   };
 
-  # Locked policies: user policies plus force-installed extensions and the
-  # managed bookmark folder, merged so a user-supplied ExtensionSettings entry
-  # keeps its per-extension overrides.
-  managed = cfg.policies // lib.optionalAttrs (cfg.extensions != [ ]) {
-    ExtensionSettings = (cfg.policies.ExtensionSettings or { }) // lib.genAttrs cfg.extensions (_: {
-      installation_mode = "force_installed";
-      update_url = "https://clients2.google.com/service/update2/crx";
-    });
-  } // lib.optionalAttrs (cfg.bookmarks != [ ]) {
+  # Locked policies: user policies plus force-installed extensions (Web Store
+  # IDs and pinned CRXs) and the managed bookmark folder. User-supplied
+  # per-extension overrides survive, but an explicit option wins for the ID it
+  # owns.
+  #
+  # Pinned CRXs get a generated update manifest written next to the policy
+  # files, served to Chromium over `file://` — the only local channel accepted
+  # for `update_url` (verified: it installs into
+  # `<profile>/Default/Extensions/<id>/<version>_0/` with the store ID intact).
+  #
+  # The manifest is `environment.etc.<…>.source` (a derivation, so it may
+  # reference the CRX store path) and the policy JSON points at the /etc path —
+  # `environment.etc.<…>.text` is forbidden from containing store paths.
+  pinnedExtensions = map
+    (pkg: {
+      id = pkg.id;
+      etcPath = "chromium/policies/managed/extension-${pkg.id}-update.xml";
+      manifest = pkgs.writeText "helium-${pkg.id}-update.xml" ''
+        <?xml version="1.0" encoding="UTF-8"?>
+        <gupdate xmlns="http://www.google.com/update2/response" protocol="2.0">
+          <app appid="${pkg.id}">
+            <updatecheck codebase="file://${pkg}" version="${pkg.version}"/>
+          </app>
+        </gupdate>
+      '';
+    })
+    cfg.pinnedExtensions;
+
+  pinnedSettings = lib.listToAttrs (
+    map
+      (e: lib.nameValuePair e.id {
+        installation_mode = "force_installed";
+        update_url = "file:///etc/${e.etcPath}";
+      })
+      pinnedExtensions
+  );
+
+  webstoreSettings = lib.genAttrs cfg.extensions (_: {
+    installation_mode = "force_installed";
+    update_url = "https://clients2.google.com/service/update2/crx";
+  });
+
+  extensionSettings =
+    (cfg.policies.ExtensionSettings or { }) // webstoreSettings // pinnedSettings;
+
+  managed = cfg.policies
+    // lib.optionalAttrs (extensionSettings != { }) {
+    ExtensionSettings = extensionSettings;
+  }
+    // lib.optionalAttrs (cfg.bookmarks != [ ]) {
     ManagedBookmarks = bookmarksLib.toManagedPolicy cfg.bookmarksFolder cfg.bookmarks;
   };
 
@@ -79,12 +120,25 @@ let
   };
 in
 {
-  environment.etc = lib.mkMerge [
-    (lib.mkIf (managed != { }) {
-      "chromium/policies/managed/helium.json".text = builtins.toJSON managed;
-    })
-    (lib.mkIf (recommended != { }) {
-      "chromium/policies/recommended/helium.json".text = builtins.toJSON recommended;
-    })
-  ];
+  # The Web Store channel is silently broken in Helium (no `prodversion` in the
+  # updater's manifest request -> `status="noupdate"`), so say so instead of
+  # leaving a policy that installs nothing.
+  warnings = lib.optional (cfg.extensions != [ ]) ''
+    my.programs.helium.extensions is set, but Helium's extension updater requests
+    the Web Store manifest without a `prodversion` and the store answers
+    `status="noupdate"` — no extension is installed. Use
+    my.programs.helium.pinnedExtensions instead (see GOTCHAS.md).
+  '';
+
+  environment.etc = lib.mkMerge (
+    [
+      (lib.mkIf (managed != { }) {
+        "chromium/policies/managed/helium.json".text = builtins.toJSON managed;
+      })
+      (lib.mkIf (recommended != { }) {
+        "chromium/policies/recommended/helium.json".text = builtins.toJSON recommended;
+      })
+    ]
+    ++ map (e: { ${e.etcPath}.source = e.manifest; }) pinnedExtensions
+  );
 }

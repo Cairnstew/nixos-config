@@ -17,7 +17,8 @@ these files also apply to any other Chromium-family browser on the host.
 |--------|---------|-------------|
 | `my.programs.helium.policies` | `{}` | Locked policies → `/etc/chromium/policies/managed/helium.json` |
 | `my.programs.helium.recommendedPolicies` | `{}` | Overridable defaults → `…/recommended/helium.json` |
-| `my.programs.helium.extensions` | `[]` | Chrome Web Store IDs force-installed via `ExtensionSettings` |
+| `my.programs.helium.extensions` | `[]` | Chrome Web Store IDs force-installed via `ExtensionSettings` — **does not install in Helium**, see below |
+| `my.programs.helium.pinnedExtensions` | `[]` | CRX packages (`id`/`version` passthru) force-installed from the Nix store — the channel that works |
 | `my.programs.helium.homepage` | `null` | `HomepageLocation` + `ShowHomeButton` (recommended) |
 | `my.programs.helium.defaultSearch` | `null` | `duckduckgo`/`startpage`/`brave`/`kagi`/`google`/`ecosia`/`qwant` |
 | `my.programs.helium.bookmarksBar` | `null` | `BookmarkBarEnabled` (recommended) |
@@ -35,7 +36,6 @@ own `my.programs.helium` entry to override them.
 my.programs.helium = {
   defaultSearch = "duckduckgo";
   bookmarksBar = false;
-  extensions = [ "aeblfdkhhhdcdjpifhhbdiojplfjncoa" ]; # 1Password
   policies."BrowserSignin" = 0;
 
   bookmarks = [
@@ -53,6 +53,31 @@ my.programs.helium = {
 
 Every bookmark entry is either a URL leaf (`url`) or a folder (`children`) —
 exactly one, asserted by `tests.nix`. Folders nest arbitrarily.
+
+## Extensions: the Web Store channel is broken, pinned CRXs are not
+
+Helium's extension updater requests the Web Store update manifest **without a
+`prodversion`**, and the store answers `<updatecheck status="noupdate"/>` — so a
+Web Store `force_installed` policy (`my.programs.helium.extensions`) silently
+installs nothing, on fresh *and* existing profiles. Confirmed with
+`--vmodule=*extension_downloader*=2` against Helium 0.22.7.1 / Chromium 158; the
+same URL with `prodversion` added returns a real `codebase`.
+
+Use {option}`my.programs.helium.pinnedExtensions` instead: a CRX pinned in the
+store (`packages/onepassword-extension.nix`), force-installed through a generated
+`/etc/chromium/policies/managed/extension-<id>-update.xml` manifest with a
+`file://` `update_url`. Chromium accepts `file://` for force-installed
+extensions, installs into `<profile>/Default/Extensions/<id>/<version>_0/`, and
+**keeps the Web Store extension ID** — which is what allow-lists such as
+1Password's native messaging host are keyed on. Bumping the pin (hash +
+`version`) updates the extension on the next launch.
+
+```nix
+my.programs.helium.pinnedExtensions = [ self.packages.${system}.onepassword-extension ];
+```
+
+The workstation profile already does this for 1Password, so both GUI hosts get
+it without a host-level entry.
 
 ## Two bookmark channels
 

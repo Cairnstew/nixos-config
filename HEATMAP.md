@@ -270,7 +270,8 @@ day-to-day use — each module's `options.nix` remains the exhaustive source.
 | `my.programs.helium.flags` | list[str] | `[]` | Command-line flags baked into the Helium wrapper |
 | `my.programs.helium.policies` | attrs | `{}` | Locked Chrome Enterprise policies → `/etc/chromium/policies/managed/helium.json` |
 | `my.programs.helium.recommendedPolicies` | attrs | `{}` | Overridable policy defaults → `/etc/chromium/policies/recommended/helium.json` |
-| `my.programs.helium.extensions` | list[str] | `[]` | Chrome Web Store IDs force-installed via `ExtensionSettings` |
+| `my.programs.helium.extensions` | list[str] | `[]` | Chrome Web Store IDs force-installed via `ExtensionSettings` (no-op in Helium) |
+| `my.programs.helium.pinnedExtensions` | list of package | `[]` | CRX packages with `id`/`version` passthru, force-installed from the store via a local `file://` manifest |
 | `my.programs.helium.homepage` | nullOr str | `null` | `HomepageLocation` + `ShowHomeButton` |
 | `my.programs.helium.defaultSearch` | nullOr enum | `null` | Recommended `DefaultSearchProvider*` (duckduckgo/startpage/brave/kagi/google/ecosia/qwant) |
 | `my.programs.helium.bookmarksBar` | nullOr bool | `null` | `BookmarkBarEnabled` |

@@ -17,6 +17,7 @@ let
 
   bookmarksLib = import ./bookmarks.nix { inherit lib; };
   managedBookmarks = (builtins.fromJSON managedText).ManagedBookmarks or [ ];
+  managedSettings = (builtins.fromJSON managedText).ExtensionSettings or { };
 in
 {
   assertions = [
@@ -52,6 +53,24 @@ in
     {
       assertion = bookmarksLib.isWellFormed cfg.bookmarks;
       message = "my.programs.helium.bookmarks: every entry needs exactly one of `url` (a bookmark) or `children` (a folder).";
+    }
+    {
+      assertion = lib.all (p: (p.id or null) != null && (p.version or null) != null) cfg.pinnedExtensions;
+      message = "my.programs.helium.pinnedExtensions: every package must expose `id` (Web Store extension ID) and `version` — see packages/onepassword-extension.nix.";
+    }
+    {
+      assertion =
+        lib.all
+          (
+            p:
+            let
+              entry = managedSettings.${p.id} or { };
+            in
+            (entry.installation_mode or null) == "force_installed"
+            && lib.hasPrefix "file://" (entry.update_url or "")
+          )
+          cfg.pinnedExtensions;
+      message = "my.programs.helium.pinnedExtensions: the managed policy file is missing a force_installed `file://` update entry for a pinned extension.";
     }
     {
       assertion =

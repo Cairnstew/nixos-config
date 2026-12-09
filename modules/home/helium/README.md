@@ -100,9 +100,13 @@ unless seeded with `initialPrefs` above: `helium.browser.layout` (`0` classic /
 `minimal_location_bar`, `centered_location_bar`, `rounded_frame`, `show_*`
 buttons, `mru_tab_cycling`.
 
-Extensions: the supported channel is the system policy
-(`my.programs.helium.extensions`, force-installed, applies to every profile).
-`--load-extension=<dir>` works in Helium and can be passed through `flags` for a
+Extensions: the working channel is the system policy
+`my.programs.helium.pinnedExtensions` (a CRX pinned in the store, force-installed
+from a local `file://` manifest, applies to every profile and keeps the store
+extension ID). `my.programs.helium.extensions` (Web Store IDs) does **not**
+install in Helium — its updater omits `prodversion` and the store answers
+`noupdate`; see `modules/nixos/helium/README.md`.
+`--load-extension=<dir>` also works and can be passed through `flags` for a
 per-user unpacked extension — but the extension ID is derived from the path, so
 point it at a stable symlink (not a `/nix/store` path) or the ID changes on
 every rebuild.
