@@ -1,220 +1,127 @@
-# Custom OpenCode Tools — NixOS Config Helper
+# Custom Tools — OpenCode and Repo Helpers
 
-This directory documents the custom opencode tools available at `.opencode/tools/`.
+This repository has three layers of custom tooling:
 
-Tools are TypeScript files that provide structured, model-friendly access to repository
-information. They supplement opencode's built-in tools (read, write, bash, grep, etc.)
-with NixOS-configuration-specific functionality.
+| Layer | Location | Loaded by |
+|-------|----------|-----------|
+| Project-local OpenCode tools | `.opencode/tools/*.ts` | OpenCode when working in this repo |
+| Nix-managed OpenCode tools | `modules/home/opencode/tools/*.ts` → `~/.config/opencode/tools/` | The generated `nixos-tools` plugin on every configured host |
+| Repo CLI helpers | `tools/*` + `justfile` recipes | You / the agent via `just` |
 
-## Tool Reference
+The sections below describe each layer and how to add to it.
+
+---
+
+## Project-local tools (`.opencode/tools/`)
+
+These have their own `node_modules/` (see `.opencode/package.json`) and may import
+`@opencode-ai/plugin`'s `tool()` helper.
 
 | Tool | Description |
 |------|-------------|
-| `nix-eval` | Safely evaluate Nix expressions with structured error handling |
-| `nix-options` | Search the `my.*` option registry from HEATMAP.md |
-| `nix-hosts` | List configured NixOS/darwin/home hosts and their profiles |
-| `nix-modules` | List all modules with metadata from meta.nix files |
+| `clipboard-write` | Write text to the system clipboard |
+| `nix-eval` | Evaluate Nix expressions / flake attributes with GOTCHAS-aware error hints |
+| `nix-hosts` | List NixOS/darwin/home hosts with profiles and config paths |
+| `nix-lint` | Run `statix` + `deadnix` over the tree |
+| `nix-locate` | Query `nix-index` for the package providing a binary |
+| `nix-modules` | List modules and their `meta.nix` metadata |
+| `nix-options` | Search the `my.*` option registry in `HEATMAP.md` |
+| `nix-scaffold` | Generate a package expression with `nix-init` / `nurl` |
+| `nom-build` | Build with `nix-output-monitor` for structured output |
+| `nvd-diff` | Diff two Nix store paths with `nvd` |
+
+`nix-options` parses the **Option Registry** section of `HEATMAP.md`; it does
+not evaluate Nix, so newly added options are only discoverable after they are
+added to that registry (or by reading the module's `options.nix`).
 
 ---
 
-## nix-eval
+## Nix-managed tools (`modules/home/opencode/tools/`)
 
-Safely evaluate Nix expressions or check flake outputs. Handles common evaluation errors
-and returns structured results instead of raw CLI output.
+OpenCode 2 no longer auto-loads Home Manager's `~/.config/opencode/tools/`
+files. `modules/home/opencode/config.nix` generates a small `nixos-tools`
+plugin that imports each rendered tool from
+`$XDG_CONFIG_HOME/opencode/tools/` and adapts the V1
+`{ description, args, execute }` shape to V2's `ToolInfo`.
 
-**Args:**
-- `attr` (string, optional) — Flake output attribute path (e.g. `nixosConfigurations.laptop`)
-- `expr` (string, optional) — Raw Nix expression to evaluate
-- `raw` (boolean, default `false`) — Return raw string instead of JSON
-- `apply` (string, optional) — Apply a function to the result (`--apply`)
+| Tool | Description |
+|------|-------------|
+| `agenix-manager` | Secret status table (requires sudo) |
+| `ci-monitor` | Watch/list/view GitHub Actions CI runs |
+| `just` | Run `just` recipes (`list`, `run <recipe>`) |
+| `nix-eval` | Evaluate Nix with a cgroup memory cap |
+| `nix-flake-check` | Run `nix flake check --no-build` |
+| `nix-hosts` | List configured hosts, profiles, SSH targets |
+| `opencode-models` | Query model pricing/limits/capabilities |
+| `tailscale-manager` | Tailscale manager status as JSON (requires sudo) |
 
-**Examples:**
-- `attr = "nixosConfigurations.laptop"` → full host config
-- `attr = "nixosConfigurations.laptop.config.networking.hostName"` → specific value
-- `expr = "builtins.attrNames (import <nixpkgs> {}).pkgs"` → raw expression
-- `raw = true, attr = "nixosConfigurations.laptop.config.networking.hostName"` → unquoted string
+These files are plain objects (no `@opencode-ai/plugin` import — the global
+tools directory has no `node_modules/`, and the import crashes OpenCode).
+`args` is a JSON-Schema-like object, not Zod:
 
-**Error hints:** The tool recognizes common Nix errors (syntax errors, missing attributes,
-infinite recursion, assertion failures, undefined variables) and provides fix hints
-based on patterns documented in GOTCHAS.md.
+```ts
+// modules/home/opencode/tools/my-tool.ts
+import { execSync } from "node:child_process";
 
----
+export default {
+  description: "Describe what the tool does for the model",
+  args: {
+    exampleArg: { type: "string", description: "What this arg is for" },
+  },
+  async execute(args: { exampleArg?: string }) {
+    try {
+      return execSync("some-command", { encoding: "utf-8", timeout: 15_000 });
+    } catch (e: any) {
+      return `command failed:\n${e.stderr || e.message}`;
+    }
+  },
+};
+```
 
-## nix-options
-
-Search the `my.*` option registry from HEATMAP.md. Returns matching options with type,
-default value, and description.
-
-**Args:**
-- `query` (string) — Search term matching option names, sections, and descriptions
-- `namespace` (string, optional) — Filter by prefix (e.g. `my.profiles`, `my.services`)
-
-**Examples:**
-- `query = "tailscale"` → all tailscale-related options
-- `query = "steam", namespace = "my.programs"` → steam options only
-- `query = "docker", namespace = "my.virtualisation"` → docker virtualisation options
-- `query = ""` → list every registered option
-
-**Source:** Parses `HEATMAP.md` Option Registry section (lines 146-443).
-
----
-
-## nix-hosts
-
-List all configured hosts with hostname, platform, SSH target, enabled profiles,
-and config file path.
-
-**Args:**
-- `host` (string, optional) — Filter to a specific hostname
-- `type` (string, default `"all"`) — Filter: `nixos`, `darwin`, `home`, or `all`
-
-**Examples:**
-- `type = "nixos"` → all NixOS hosts
-- `host = "laptop"` → laptop details
-- `type = "home"` → standalone Home Manager configs
-
-**Method:** Uses `nix eval` to discover hosts from flake outputs, then reads
-configuration files to extract hostname, profiles, and SSH targets.
-
----
-
-## nix-modules
-
-List all modules with metadata from their `meta.nix` files. Returns name,
-description, category, provided options, complexity, and test status.
-
-**Args:**
-- `category` (string, default `"all"`) — `nixos`, `home`, `darwin`, `flake-parts`, or `all`
-- `query` (string, optional) — Search by name, description, tags, or provided options
-- `filter` (string, optional) — Shortcut: `untested`, `tested`, or `complex`
-
-**Examples:**
-- `category = "nixos"` → all NixOS modules
-- `category = "home", filter = "complex"` → complex home modules
-- `query = "networking"` → modules with networking-related tags/descriptions
-- `filter = "untested"` → modules missing test coverage
-
-**Method:** Reads `meta.nix` files directly from the filesystem (just an attrset,
-no Nix evaluation needed). Falls back gracefully if module dirs exist without meta.nix.
-
----
-
-## Adding New Tools
-
-There are two approaches, each with different tradeoffs.
-
-### A. File-based Nix tools (recommended for global tools)
-
-Tools live as `.ts` files in `modules/home/opencode/tools/` and are referenced by **path** in the home module — no inline Nix strings, no escaping issues.
-
-Adding a new tool:
-
-1. Create a `.ts` file in `modules/home/opencode/tools/`:
-   ```ts
-   // modules/home/opencode/tools/my-tool.ts
-   import { execSync } from "node:child_process";
-
-   export default {
-     description: "Describe what the tool does for the AI model",
-     args: {
-       exampleArg: { type: "string", description: "What this arg is for" },
-     },
-     async execute(args) {
-       try {
-         const out = execSync("sudo some-command --json", {
-           encoding: "utf-8",
-           timeout: 15_000,
-         });
-         return JSON.stringify(JSON.parse(out), null, 2);
-       } catch (e: any) {
-         return `command failed:\n${e.stderr || e.message}`;
-       }
-     },
-   };
-   ```
-
-2. Add a path reference in `modules/home/opencode/config.nix` under the `tools` attrset:
-   ```nix
-   tools = lib.mkDefault {
-     my-tool = ./tools/my-tool.ts;
-   };
-   ```
-
-3. `git add` the new `.ts` file (must be staged for the flake evaluator to see it), then `nixos-rebuild switch`.
-
-**CRITICAL:** Do NOT `import { tool } from "@opencode-ai/plugin"` — the global tools directory has no `node_modules/` and the import crashes opencode. The `tool()` wrapper is a runtime identity function anyway (see `GOTCHAS.md`). Use a plain object export.
-
-**`args` format (JSON Schema, NOT Zod):**
-- `{ type: "string", description: "..." }` — string arg
-- `{ type: "number", description: "..." }` — number arg
-- `{ type: "boolean", description: "..." }` — boolean arg
-- Add `optional: true` for optional args
-- Add `default: value` for defaults
-
-**Available imports (no npm needed):**
-- `node:child_process` — `execSync`, `execFileSync`, `spawnSync`
-- `node:fs` — `readFileSync`, `writeFileSync`, `existsSync`
-- `node:path` — `join`, `resolve`, `dirname`
-- `node:os` — platform info
-- `node:crypto` — hashing, UUIDs
-
-**Error handling pattern:** Always wrap `execSync` in try/catch and return the stderr as a string — uncaught exceptions in the execute function cause opaque server errors just like the unresolvable import does.
-
-### B. Inline Nix tools (legacy, for simple one-liners)
-
-Define the TypeScript directly as a Nix indented string:
+Register it in `modules/home/opencode/config.nix` under the `tools` attrset:
 
 ```nix
-my-tool = ''
-  export default {
-    description: "A simple tool",
-    args: {},
-    async execute() { return "hello"; },
-  }
-'';
+tools = lib.mkDefault {
+  my-tool = ./tools/my-tool.ts;
+};
 ```
 
-Same restrictions as file-based (no `@opencode-ai/plugin` import, plain object export).
-
-**Syntax rules for Nix indented strings (`'' ... ''`):**
-| Nix source | Output | Purpose |
-|---|---|---|
-| `''${foo}` | `${foo}` | Escape `${}` for JS template literals |
-| `''''` | `'` | Escape a literal single quote |
+Then `git add` the new `.ts` file (Nix flakes only see tracked files) and run
+`nix run` / `nixos-rebuild switch`. The wrapper detects the changed config and
+restarts the stale OpenCode background service on the next invocation.
 
 ---
 
-## Tool lifecycle (file-based)
+## Repo CLI helpers (`tools/`)
 
-```
-Create .ts file  →  Add path ref in config.nix  →  git add .ts  →  nixos-rebuild switch
-                                                                          ↓
-                                                            ~/.config/opencode/tools/<name>.ts
-                                                              (symlink from Nix store)
-                                                                          ↓
-                                                            restart opencode → tool available
-```
+These are not OpenCode tools — they are scripts with `just` wrappers:
 
----
+| Recipe | Helper |
+|--------|--------|
+| `just lens` | `tools/session-stats.py` |
+| `just proposals` | `tools/proposals.sh` |
+| `just resolve-log-conflict` | `tools/resolve-log-conflict.py` |
+| `just disk-audit` | `tools/disk-audit.sh` |
+| `just theme-probe` | `tools/theme-probe.nix` |
+| `just git-preflight` | `tools/git-preflight.sh` |
+| `just app-script` | `tools/app-script.sh` |
+| `just module-eval` | `tools/module-eval.sh` |
+| `just verify-live` | `tools/verify-live.sh` |
+| `just wayland-state` | `tools/wayland-state.sh` |
+| `just gotcha` | `tools/gotcha.py` |
+| `just db-maintenance` | `tools/opencode-db-maintenance.sh` |
+| `just nixtest-only` / `just nixtest-list` | `tools/nixtest-filter.py` |
 
-## Priority chain for overrides
-
-| Source | Merge priority | Overrides |
-|---|---|---|
-| Home module (`lib.mkDefault`) | 1000 (lowest) | — |
-| NixOS config (direct assignment) | 100 | Home module defaults |
-| `cfg.extraConfig` (host config) | 100 (last in mkMerge) | NixOS config (same priority, last wins) |
-| Explicit `lib.mkForce` | 50 (highest) | Everything |
+`tools/self-improve-commit.sh` is the guarded commit helper for
+`Self-Improve:` commits; `tools/test-self-improve-commit.sh` regression-tests
+it. See `STRUCTURE.md` for the full file list and `just --list` for recipes.
 
 ---
 
 ## See Also
 
-- [OpenCode Custom Tools Documentation](https://opencode.ai/docs/custom-tools/)
-- `.opencode/tools/` — project-level tool source files (with `node_modules/`)
-- `modules/home/opencode/tools/` — Nix-managed tool `.ts` files
-- `modules/home/opencode/config.nix` — tool path references and defaults
-- `modules/nixos/homeManager/config.nix` — host-specific opencode wiring
-- `GOTCHAS.md` — known footgun: `import { tool }` crashes global tools
-- `HEATMAP.md` — option registry and task heatmap
-- `STRUCTURE.md` — repository structure reference
+- `STRUCTURE.md` — annotated repo layout, including `.opencode/` and `tools/`
+- `modules/home/opencode/README.md` — OpenCode module overview
+- `modules/home/opencode/AGENT.md` — agent policy for the OpenCode module
+- `HEATMAP.md` — task heatmap and the `my.*` option registry
+- `GOTCHAS.md` — known footguns (including the `import { tool }` trap)

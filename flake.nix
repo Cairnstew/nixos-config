@@ -1,5 +1,5 @@
 {
-  description = "Srid's NixOS / nix-darwin configuration";
+  description = "Sean Cairns's NixOS / nix-darwin / Home Manager configuration";
 
   inputs = {
     flake-parts.url = "github:hercules-ci/flake-parts";

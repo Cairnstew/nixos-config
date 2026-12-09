@@ -34,7 +34,7 @@ Quick reference for common maintenance tasks.Lists files to read and edit in ord
 
 **Read:**
 1. `modules/AGENT.md` (full module structure specification)
-2. `modules/nixos/template.nix` (minimal starting point)
+2. `modules/nixos/helium/` (small complete module: options, config, meta, tests, README)
 3. `modules/nixos/docker/default.nix` (complete directory example)
 4. `modules/nixos/docker/options.nix` (option declaration patterns)
 5. `modules/nixos/docker/meta.nix` (metadata schema)
@@ -65,8 +65,8 @@ Quick reference for common maintenance tasks.Lists files to read and edit in ord
 
 **Read:**
 1. `modules/flake-parts/packages.nix` (see how packages are exported)
-2. `packages/copy-md-as-html.nix` (simple package example)
-3. `packages/complex-app/default.nix` (directory package example)
+2. `packages/nix-template-selector.nix` (single-file package example)
+3. `packages/xmltv/default.nix` (directory package example)
 
 **Edit:**
 1. `packages/<name>.nix` (create new, or `packages/<name>/default.nix` for complex packages)
@@ -178,7 +178,8 @@ for contrast/mix/alpha maths.
 
 # Option Registry
 
-All `my.*` options declared across module files.
+All `my.*` options declared across module files. This registry is curated for
+day-to-day use — each module's `options.nix` remains the exhaustive source.
 
 ## my.profiles.* (System Profiles)
 
@@ -189,13 +190,22 @@ All `my.*` options declared across module files.
 | `my.profiles.minimal.enable` | bool | `false` | Minimal profile (bare essentials) |
 | `my.profiles.gaming.enable` | bool | `false` | Gaming profile (Steam, games, etc.) |
 | `my.profiles.gaming.minecraftServers` | list[str] | `[]` | Minecraft servers to enable (names from `my.services.minecraftServer.servers`, defined in `modules/nixos/minecraft-server/servers/`) |
-| `my.profiles.development.enable` | bool | `false` | Development profile (dev tools, containers) |
+| `my.profiles.media.enable` | bool | `false` | Media stack (Prowlarr, Sonarr, Radarr, Jellyfin) |
+| `my.profiles.entertainment.enable` | bool | `false` | Entertainment bundle (gaming, music, media services) |
+| `my.profiles.development.enable` | bool | `false` | Development profile (dev tools, containers) — enabled by `mkDefault` in `common.nix` |
+| `my.profiles.ai.enable` | bool | `false` | AI frontend services (RisuAI, Open WebUI, Letta, Jan) |
+| `my.profiles.desktop.choice` | null/enum | `null` | Desktop-environment selection: `"hyprland"`, `"gnome"`, or `null` |
+| `my.profiles.desktop.hyprland.enable` | bool | `false` | Hyprland Wayland compositor |
 | `my.profiles.desktop.gnome.enable` | bool | `false` | GNOME desktop environment |
 | `my.profiles.gpu.mesa.enable` | bool | `false` | Mesa GPU drivers (Intel/AMD) |
 | `my.profiles.gpu.nvidia.enable` | bool | `false` | NVIDIA GPU drivers (full desktop) |
 | `my.profiles.gpu.nvidia-headless.enable` | bool | `false` | NVIDIA GPU drivers (headless/CUDA) |
+| `my.profiles.testing.enable` | bool | `false` | Module smoke tests and health checks (`my.testing`) |
 | `my.profiles.location.enable` | bool | `false` | Location services (timezone, geoclue) |
 | `my.profiles.battery.enable` | bool | `false` | Battery/power management |
+| `my.profiles.power.desktop.enable` | bool | `false` | Desktop power profile (never sleep, no lock) |
+| `my.profiles.power.laptop.enable` | bool | `false` | Laptop power profile (battery-aware, lock on idle) |
+| `my.profiles.theming.stylix.enable` | bool | `false` | Stylix theming framework |
 
 ## my.homeProfiles.* (Home Profiles)
 

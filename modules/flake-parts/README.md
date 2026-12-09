@@ -49,13 +49,17 @@ The `nixos-unified.flakeModules.autoWire` module (imported via
 |------|-------------|
 | `configurations/nixos/<name>.nix` or `<name>/default.nix` | `nixosConfigurations.<name>` |
 | `configurations/darwin/<name>.nix` or `<name>/default.nix` | `darwinConfigurations.<name>` |
-| `configurations/home/<name>.nix` | `legacyPackages.${system}.homeConfigurations.<name>` |
+| `configurations/home/<name>.nix` | `homeConfigurations.<name>` |
 | `modules/nixos/<name>.nix` or `<name>/default.nix` | `nixosModules.<name>` |
 | `modules/darwin/<name>.nix` or `<name>/default.nix` | `darwinModules.<name>` |
-| `modules/flake/<name>.nix` | `flakeModules.<name>` |
 | `modules/home/<name>.nix` or `<name>/default.nix` | `homeModules.<name>` |
 | `overlays/<name>.nix` | `overlays.<name>` |
 | `packages/<name>.nix` or `<name>/default.nix` | `packages.${system}.<name>` (via `pkgs.callPackage`) |
+
+Files in `modules/flake-parts/` are a different layer: `flake.nix` imports
+every top-level `.nix` file there (and every subdirectory with a `default.nix`),
+and they contribute flake-level or `perSystem` outputs. They are not autowired
+into `flakeModules`.
 
 **Key rules for agents:**
 

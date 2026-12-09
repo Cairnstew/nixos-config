@@ -28,13 +28,19 @@ just local
 
 ## Systems
 
-| Hostname | Type | Platform | Profile |
-|----------|------|----------|---------|
-| `laptop` | Intel Laptop | `x86_64-linux` | Workstation |
-| `desktop` | AMD Desktop PC | `x86_64-linux` | Workstation + Development + Entertainment + Gaming + Media + Testing + Theming (Stylix) |
-| `server` | AMD Headless Server | `x86_64-linux` | Server |
-| `minimal` | Minimal host | `x86_64-linux` | Minimal + Dev |
-| `wsl` | Windows Subsystem Linux | `x86_64-linux` | Minimal + Dev |
+| Hostname | Type | Platform | Profiles |
+|----------|------|----------|----------|
+| `laptop` | Intel Laptop | `x86_64-linux` | Workstation + Hyprland + battery + Stylix |
+| `desktop` | AMD Desktop PC | `x86_64-linux` | Workstation + Entertainment + Gaming + Media + Testing + Hyprland + Stylix |
+| `server` | AMD Headless Server | `x86_64-linux` | Server + NVIDIA headless (CUDA) |
+| `minimal` | Minimal host | `x86_64-linux` | Minimal |
+| `oracle` | Oracle Always Free VM (ARM64) | `aarch64-linux` | Server + location |
+| `wsl` | Windows Subsystem for Linux | `x86_64-linux` | Minimal |
+
+All hosts also get `my.profiles.development.enable = lib.mkDefault true` from
+`modules/nixos/common.nix`. Home profiles: `common` + `desktop` +
+`development` on laptop/desktop, `common` + `server` + `development` on server,
+`common` + `minimal` on minimal/wsl, and `minimal` on oracle.
 
 ## Architecture
 
@@ -43,9 +49,9 @@ just local
 | File | Purpose |
 |------|---------|
 | `flake.nix` | Entry point; defines inputs and imports flake-parts modules |
-| `config.nix` | User identity, tailnet hosts, AI model configurations |
+| `config.nix` | User identity, tailnet hosts, AI model and mail settings, theming |
 | `modules/nixos/common.nix` | **Import this in all NixOS hosts** — provides base functionality |
-| `modules/nixos/profiles/` | System and home profile modules (workstation, server, desktop, etc.) |
+| `modules/nixos/profiles/` | System and home profile modules (workstation, server, desktop environments, etc.) |
 | `justfile` | Common tasks (deploy, update, cleanup) |
 
 ### Directory Layout
@@ -77,6 +83,7 @@ Use profiles for common configuration patterns instead of manual service enablem
 - `ai` — AI frontends (RisuAI, Open WebUI, Letta, Jan)
 
 **Feature Profiles**:
+- `desktop.choice` — Pick `"hyprland"` or `"gnome"` (or enable one directly)
 - `desktop.gnome` / `desktop.hyprland` — Desktop environments
 - `gpu.mesa` / `gpu.nvidia` / `gpu.nvidia-headless` — Graphics drivers
 - `battery` — Power management
@@ -86,10 +93,10 @@ Use profiles for common configuration patterns instead of manual service enablem
 - `testing` — Module smoke tests and health checks
 
 **Home Profiles** (`my.homeProfiles.*`):
-- `common` — Shell, direnv, git, basic tools
-- `desktop` — GUI applications (Firefox, Discord, Obsidian)
-- `development` — VSCode, dev tools
-- `minimal` — Essential only
+- `common` — Shells, direnv, gh, ghostty, just, yazi/superfile
+- `desktop` — GUI applications (Firefox, Discord, Spotify, OBS, Obsidian, Thunderbird, …)
+- `development` — VS Code, Zed, CudaText, Obsidian, dev tooling
+- `minimal` — Bash only
 - `server` — Minimal GUI (disables Firefox, enables VS Code)
 
 Example host configuration:
@@ -119,14 +126,21 @@ Example host configuration:
 | Task | Command |
 |------|---------|
 | Activate current host | `nix run` or `just local` |
-| Update all flake inputs | `nix flake update` or `just update` |
-| Update specific inputs | `nix flake lock --update-input nixpkgs --update-input home-manager` |
-| Format all Nix files | `nix fmt` (or `nixpkgs-fmt **/*.nix`) |
-| Run tests | `nix run .#nixtests-run` |
-| Deploy a host | `just deploy-run <host> <target>` (or `nix run .#deploy-<host> -- <target>`) |
+| Activate a remote host over SSH | `just activate <host>` |
+| Update all flake inputs | `nix flake update` |
+| Update the primary inputs only | `just update` (`nix run .#update`) |
+| Update one input | `nix flake update <input>` |
+| Format all Nix files | `just fmt` (or `nix fmt`); check with `just fmt-check` |
+| Run nixtest suites | `just nixtest` (or `nix run .#nixtests-run`) |
+| Run the desktop smoke tests | `just test` |
+| Run a host's VM test | `just vm-test <host>` |
+| Deploy a host from scratch | `just deploy-run <host> <target>` |
+| Evaluate a host without building | `just eval <host>` |
+| Full local gate | `just check-all` |
 | Clean old generations | `just fuckboot` |
 | Build a host | `nix build .#<host>` (ci.yml matrix builds laptop/server/wsl) |
 | Check flake evaluation | `nix flake check --no-build` |
+| Search GOTCHAS.md | `just gotcha <regex>` |
 
 ## Secrets
 
@@ -148,6 +162,11 @@ Encrypted blobs live in `modules/nixos/secrets/` and are declared in `secrets-ma
 ## Documentation
 
 - `AGENTS.md` — Top-level project conventions and architecture
+- `STRUCTURE.md` — Annotated map of every non-trivial file and its flake output
+- `HEATMAP.md` — "Which files do I touch for task X" plus the `my.*` option registry
+- `SECRETS.md` — agenix / agenix-manager reference
+- `GOTCHAS.md` — Known footguns and fixes (search with `just gotcha <regex>`)
+- `docs/` — Longer-form notes (audio stack, decisions, tooling)
 - `modules/AGENT.md` — Module structure and conventions
 - `configurations/AGENT.md` — Host configuration guide
 - `modules/flake-parts/README.md` — Flake-parts layer documentation

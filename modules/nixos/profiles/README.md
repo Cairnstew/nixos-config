@@ -27,6 +27,10 @@ System and home profiles for easy host configuration.
 | `my.profiles.power.laptop` | Laptop power profile (battery-aware, lock on idle) |
 | `my.profiles.theming.stylix` | Stylix theming framework |
 
+`my.profiles.development.enable` defaults to `true` in
+`modules/nixos/common.nix`, so every host gets the development profile unless it
+explicitly disables it.
+
 ## Home Profiles
 
 | Profile | Description |

@@ -132,11 +132,16 @@ configurations/nixos/           # Host configurations
 │   ├── default.nix             # Host configuration (imports common)
 │   ├── disk-config.nix         # Disko partitioning
 │   └── hardware-configuration.nix  # Generated hardware config
-├── laptop/                     # Laptop with GUI
+├── laptop/                     # Laptop (Hyprland)
 │   ├── default.nix             # Host configuration (imports common)
 │   ├── disk-config.nix         # Disko partitioning
 │   └── hardware-configuration.nix  # Generated hardware config
 ├── minimal/                    # Minimal host
+│   ├── configuration.nix
+│   ├── default.nix
+│   ├── disk-config.nix
+│   └── hardware-configuration.nix
+├── oracle/                     # Oracle Always Free VM (ARM64)
 │   ├── configuration.nix
 │   ├── default.nix
 │   ├── disk-config.nix
@@ -147,22 +152,22 @@ configurations/nixos/           # Host configurations
 │   ├── disk-config.nix
 │   └── hardware-configuration.nix
 └── wsl/                        # WSL instance
-    ├── configuration.nix
-    └── default.nix
+    └── default.nix             # Host config (WSL-specific config inlined)
 
 modules/nixos/                 # NixOS modules
 ├── common.nix                  # Common configuration (import this!)
 ├── profiles/                  # System & home profiles
 │   ├── system/                # System-level profiles
+│   │   ├── options.nix        # my.profiles.* declarations
+│   │   ├── config.nix         # Enable-logic for the profiles
 │   │   ├── workstation.nix
 │   │   ├── server.nix
 │   │   ├── development.nix
 │   │   ├── minimal.nix
 │   │   └── ...                # gaming, media, entertainment, ai
 │   └── home/                  # Home-level profiles
-│       ├── default.nix
-│       ├── common.nix
-│       ├── desktop.nix
+│       ├── options.nix        # my.homeProfiles.* declarations
+│       ├── config.nix         # Enable-logic for the profiles
 │       └── ...
 └── ...                        # Individual modules
 ```
@@ -226,10 +231,10 @@ my.profiles = {
 
 | Profile | Purpose | Programs |
 |---------|---------|----------|
-| `common` | Basic shell tools | bash, zsh, direnv, gh, ghostty, just, yazi |
-| `desktop` | GUI applications | firefox, discord, obsidian |
-| `development` | Dev tools | vscode, cudatext |
-| `server` | Server user | minimal GUI |
+| `common` | Basic shell tools | bash, zsh, direnv, gh, ghostty, just, yazi, superfile |
+| `desktop` | GUI applications | firefox, discord, spotify, obs-studio, obsidian, thunderbird, … |
+| `development` | Dev tools | vscode, zed-editor, cudatext, obsidian |
+| `server` | Server user | minimal GUI (firefox off, vscode on) |
 | `minimal` | Essential only | bash only |
 
 **Example:**
@@ -397,8 +402,9 @@ but the guard pattern is still required for any secret that may not exist on eve
 | Task | Command |
 |------|---------|
 | Activate current host | `nix run` |
-| Update all flake inputs | `nix flake update` or `nix run .#update` |
-| Update specific inputs | `nix flake lock --update-input nixpkgs --update-input home-manager` |
+| Update all flake inputs | `nix flake update` |
+| Update the primary inputs only | `nix run .#update` (nixpkgs, home-manager, nixos-unified, helium) |
+| Update a specific input | `nix flake update <input>` |
 | Format the tree | `nix fmt` |
 | Build a host (CI) | `nix build .#<host>` (ci.yml matrix: laptop/server/wsl) |
 | Check flake | `nix flake check --no-build` |

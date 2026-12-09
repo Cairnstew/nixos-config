@@ -3,7 +3,7 @@ default:
 
 # ── Flake Management ─────────────────────────────────────────────────────────
 
-# Update all flake inputs and commit lockfile
+# Update the primary flake inputs (nixpkgs, home-manager, nixos-unified, helium)
 update:
     nix run .#update
 
