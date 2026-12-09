@@ -21,9 +21,10 @@ Rules:
   this log.
 - **Status convention:** each entry carries a `- **Status**: …` line. Missing =
   `open`. Closed prefixes are `adopted`, `stale`, `duplicate`, `merged`,
-  `superseded`. Keep the open count under the cap (10) — `just proposals` lists
-  what is open and warns above it. An entry that is adopted or superseded stays in
-  the file for the audit trail; it just stops being open.
+  `superseded`, `moved` (belongs in another repo) and `deferred` (real, but not
+  in the current top-10). Keep the open count under the cap (10) — `just
+  proposals` lists what is open and warns above it. An entry that is adopted or
+  closed stays in the file for the audit trail; it just stops being open.
 
 ---
 
@@ -74,6 +75,7 @@ Rules:
 ---
 
 ## 2026-10-03 — `shellcheck` + `shfmt` in the dev shell (and a `just shell-lint`) so the repo's embedded bash stops costing parse-error bisection
+- **Status**: stale — both tools are now in `modules/home/core/tools.nix` and `modules/flake-parts/devshell.nix` (2026-12-09); only the optional `just shell-lint` never landed.
 
 - **Idea**: add `pkgs.shellcheck` and `pkgs.shfmt` to the dev shell (and, optionally, a `just shell-lint` recipe that runs `shellcheck -x` over every standalone `*.sh` plus the bodies extracted from `pkgs.writeShellScriptBin`/`writeShellApplication`). The repo embeds bash in 21 files via `writeShellScriptBin`, and the only syntax gate available today is `bash -n`, which reports the **first** parse error at a *later* line than the construct that caused it — so a single unbalanced quote costs a bisection loop instead of one call.
 - **Evidence** (this session `ses_efefc144effe` via `opencode.db`: cost $0 (free model), 576,165 in / 87,343 out / 39,734 reasoning / 46,549,341 cache-read, **797 parts = 173 bash / 17 write / 14 edit / 2 read / 1 task / 1 question**): **~15 bash calls (9% of all bash)** were spent bisecting one `bash -n` syntax error in a 490-line script — `bash -n` pointed at line 406 (`log "… file(s) …"`) while the offending construct was ~180 lines earlier, so the session ran five scripted truncations (`head -n N` + `bash -n`), a per-function deletion sweep (9 removals), and two hand-written python quote-state machines before rewriting the file in four `bash -n`-verified chunks. `shellcheck` is not on PATH in this environment (verified: `command -v shellcheck shfmt` → not found) and appears nowhere in `flake.nix` or the dev shell. A one-line dev-shell addition would have turned ~15 calls into 1 (`shellcheck -S error` reports the offending construct, not the parser's stopping point) and would also catch the quoting/`set -e` classes of bug the current gate is blind to.
@@ -91,6 +93,7 @@ Rules:
 ---
 
 ## 2026-10-07 — `flake-input-iterate`: one recipe for "change a flake input and prove it locally"
+- **Status**: deferred — needs a design call on the clean-copy half; overlaps `--override-input` one-liners.
 
 - **Idea**: a `just flake-input-iterate <input> <path-or-attr>` recipe (or an opencode command) that does the three things this workflow always costs separately: (1) re-point the consumer at the input's **local checkout** with `--override-input <input> path:<dir>` (no push, no re-lock, no stale GitHub pin); (2) evaluate/build the attr of interest through the consumer — `.#nixosConfigurations.<host>.config.<attr>` — bundling the `--apply`/`--json`/`--raw` choice; (3) run the **clean-copy check** (`cp -a` to `/tmp`, commit with throwaway identity, `nix flake check`) because a dirty tree makes `flake check` fail with a bogus `path … is not valid` against an untouched output (GOTCHAS.md:1355). The point is to stop hand-rolling the copy/commit/check dance, and to stop paying a **push→re-pin→re-eval round trip per fix** when the bug is visible from the consumer alone.
 - **Evidence** (this session, `ses_ef17bbf19ffe65h7ZNO6gSwhpz` via `opencode.db`: cost $0.824 / 1,630,982 in / 159,614 out / 285,485 reasoning / 628 tool calls = bash 425, edit 113, read 58): **87 of 425 bash calls (20%)** are nix invocations — `nix eval` 42, `flake check` 20, **`--override-input` 12**, `nix build` 10, `nix flake lock` 3. The session pushed the upstream input **twice**, and the second push existed only to fix a bug (Home Manager `osConfig` read as an option) that the local-override loop would have caught before the first pin — that cycle alone cost 3 `nix flake lock` calls plus two network round trips.
@@ -127,6 +130,7 @@ Rules:
 ---
 
 ## 2026-10-15 — `oclog`: a bounded, time-filtered wrapper for the 114 MB `opencode.log`
+- **Status**: stale — `opencode.log` rotated; measured 805 KB on 2026-12-09 (`docs/2026-12-09-efficiency-audit.md`), not the 114 MB trigger. Re-open if it grows again.
 
 - **Idea**: a small read-only helper (a `just oclog [--since TS] [--grep RE] [--tail N]` recipe, or an opencode command) that greps `~/.local/share/opencode/log/opencode.log` with **bounded output** and a default time window, instead of raw `grep`/`tail` on the file. It should: (a) stream with `rg --max-count`/a hard line cap; (b) pre-filter to the last hour (or `--since`); (c) collapse `permission=` / `evaluated permission` / `resolved path` / `touching file` boilerplate by default (these are the bulk of the volume and carry zero diagnostic signal); and (d) optionally pretty-print the repeated `server unavailable key=<name> type=<kind> status=<status>` MCP status lines as a per-key timeline. A second half worth having: a "why is MCP `<name>` failing?" recipe that runs `opencode mcp list <name>` (already exists and correctly reports `Operation timed out after 30000ms` vs. an immediate failure) **plus** the trace-capture recipe used this session (point the config's `command` at a stdio tee, run `opencode mcp list`, read the tee log) — that pairing turns a 20-minute archaeology session into two calls.
 - **Evidence** (this session `ses_ebf989731ffe7gEJtZnDYJGdVd` via `opencode.db`: cost $0.00 / 312,236 in / 10,508 out / 18,313 reasoning / 6,460,864 cache-read; **88 tool-type parts = bash 76 / read 6 / grep 4 / edit 2 / write 1**): the file is 114 MB, so **every** grep over it re-reads it in full. I ran 6 `grep`/`tail` calls against it, and two of them (`grep -i houdini …`, `grep -n "key=lambda|key=godot|key=godot-ui" …`) returned unbounded output — the second dumped ~200 multi-KB permission lines that were pure noise. That is where most of the 6.46 M cache-read went. The decisive evidence (`server unavailable … Operation timed out after 30000ms`) was only found on the **last** of those greps, and the *real* root cause (a dropped `"env"` key) never appeared in the log at all — `status=failed` carries no stderr detail, so log archaeology had a hard ceiling.
@@ -136,6 +140,7 @@ Rules:
 ---
 
 ## 2026-10-21 — a `build-watch` mode for long `nix build`s (or a raised `nom-build` timeout), so a >40-minute build stops costing a `sleep`+`tail` poll loop
+- **Status**: deferred — depends on the external `nom-build` MCP timeout, not repo code.
 
 - **Idea**: one blocking call that starts (or attaches to) a `nix build` of a flake attr in the background and returns only when it finishes, with the last N log lines and the exit status — i.e. `nom-build` with a `timeout` that can exceed the tool-call cap, or an explicit `background: true` / `watch: true` action. The `nom-build` MCP tool already wraps builds, but its default timeout is 300 s and a CUDA/llama.cpp or NVIDIA-driver build is 20-60 minutes, so the build gets backgrounded with `nohup … &` and then polled by hand.
 - **Evidence** (this session `ses_ea459becdffeNSuc7cK7ZVfD7I` via `opencode.db`: cost $0.448 / 1,414,849 in / 42,276 out / 60,275 reasoning / 58,030,080 cache-read; **302 tool calls = bash 266 / edit 21 / nix-eval 6 / read 3 / memory 3 / webfetch 1 / nixos_nix 1 / nix-hosts 1**): **25 of the 266 bash calls were `sleep <N>` + a poll** (`tail`/`grep`/`journalctl`) around three background builds (SillyTavern, then llama.cpp CUDA twice — the first restarted deliberately with a single-arch pin, which alone was ~40 min of nvcc). Each poll is a whole round-trip that returns "still building" or three log lines; a single blocking call with a long timeout would collapse them to one per build. The two long-running *services* (model load, GPU up) produced a few more of the same shape.
@@ -150,12 +155,14 @@ Rules:
 ---
 
 ## 2026-10-23 — one-shot SillyTavern API client, and a duration probe that does not re-enter `nix shell`
+- **Status**: moved — SillyTavern is a flake input; the client belongs in that repo (the ffmpeg/audio half is just a server package).
 
 - **Idea**: (1) `tools/st-api.sh <path> [json-body]` — jar + `GET /csrf-token` + `POST /api/users/login` (password read from `/run/agenix/sillytavern-password` by default) + token refetch + the actual call, with `--token-only` for the rare caller that needs the token itself. (2) `just audio-duration <file>` (and, if a package is preferred, `pkgs.ffmpeg` in `server`'s `environment.systemPackages`), so an audio probe stops paying a fresh `nix shell` evaluation.
 - **Evidence** (this session `ses_ea459becdffeNSuc7cK7ZVfD7I` via `opencode.db`: cost $1.40 / 4,760,633 in / 154,320 out / 201,373 reasoning / 158,726,784 cache-read; **747 tool calls = bash 615 / edit 48 / github_issue_write 13 / ci-monitor 13**): the handshake was rebuilt **3×** this session, each time as 5-6 bash calls (page load → `csrf-token` → login → re-fetch → call), and it is documented step-by-step in `GOTCHAS.md:1694` precisely because getting it wrong looks like a bad password. Separately, `command -v ffmpeg` on `server` returns nothing, so **~10** `nix shell nixpkgs#ffmpeg -c ffprobe/ffmpeg` invocations were issued for 0.05 s probes; each pays a full `nix shell` evaluation (~5-10 s), which is the single largest block of pure overhead in a session that was otherwise about voices.
 - **NOT built this session** (proposal-only).
 
 ## 2026-10-24 — a `verify-service` skill for "does this disabled service still work?" checks
+- **Status**: deferred — real but L-effort; first cut of the cap keeps it out of the open top-10.
 
 - **Idea**: one skill/script that takes a host + `my.*.enable` option and runs the whole check in a single call: evaluate the host with `lib.mkForce true` (`nix eval --impure --expr …extendModules…`), build the service package **with `--out-link`** (rooted), start it against a throwaway data dir with a free port, assert `/system_stats` (or an equivalent health endpoint), print the journal tail, then clean up. It should also pre-check free space and refuse if the expected closure won't fit.
 - **Evidence** (this session `ses_e916fa1beffeRaXqj45Lq3OGpv` via `opencode.db`: cost $0.112 / 406,549 in / 14,043 out / 20,700 reasoning / 10,093,970 cache-read; **96 tool calls**): verifying ComfyUI took two full package builds because the first used `--no-link`; `/nix` fell to 4.5 GiB, Nix's own auto-GC began deleting `/nix/store` paths mid-run, and the finished 10.2 GiB closure (plus the injected envs) was gone by the time the smoke test ran — a **~25-minute rebuild**. Around those builds, **12** `sleep`+`tail`+`df`+`ps` poll cycles and **3** loops over every `python3-*-env.drv` (`nix-store -q --outputs`) were hand-run to find the env paths the service script referenced. The check itself is generic and likely recurs: many modules in this repo are disabled and need exactly this pre-enable confidence check.
@@ -164,6 +171,7 @@ Rules:
 ---
 
 ## 2026-10-24 — `comfyui-workflow` inspect/validate helper so UI workflow JSON is not re-parsed by hand every time
+- **Status**: moved — belongs in `modules/nixos/ai/comfyui/opencode/tools/` (project-local).
 
 - **Idea**: a small tool (the ComfyUI module already ships project-local tools under `modules/nixos/ai/comfyui/opencode/tools/`, so it belongs there — not in the global opencode config) with three fixed actions: `summary` (node histogram, groups, subgraphs, `mode`/bypass flags, model refs), `validate` (every `type` exists in `GET /object_info`, every loader value is in that node's enum, every link id resolves both ways), and `to-api` (UI `{nodes,links}` → `{id:{class_type,inputs}}`). It should also encode the correct userdata route: `GET /userdata?dir=workflows` lists the library, while `GET /userdata/<path>.json` 404s.
 - **Evidence** (this session `ses_e8f990362ffeoGXb38NQh7dTsf` via `opencode.db`: cost $0 (free model), 75,816 in / 11,692 out / 20,680 reasoning / 5,264,128 cache-read, **64 bash tool calls**): **18 `python3` heredocs**, of which 17 were ad-hoc workflow-JSON parsing/validation (node histogram, subgraph walk, note extraction, link-integrity check, UI→API conversion), plus **5** `/object_info` probes and **4** `/userdata` requests (3 of them blind 404 route probes). All of these are fixed operations on the same version-0.4 UI schema that the module already documents; one helper would have replaced ~17 script calls with 3 (`summary`, `validate`, `to-api`) and stopped the schema/route knowledge being re-derived each session.
@@ -182,6 +190,7 @@ Rules:
 ---
 
 ## 2026-10-25 — `hf-pin` helper: one call to turn a HuggingFace model URL into a ready-to-paste declarative `models` entry (size + sha256 in nix32)
+- **Status**: moved — ComfyUI model pinning; belongs in the ComfyUI project tools.
 
 - **Idea**: a `tools/hf-pin.sh <owner/repo> <path-in-repo>` (or a ComfyUI-module tool) that resolves an HF file in one invocation and prints the finished block: `url`, inferred `type` (diffusion_models / vae / text_encoders / loras from the path), `mode = "download"`, and `sha256` already converted to nix32, plus the byte size so the operator can sanity-check it against the download. It should also accept `--verify <local-file>` to hash an already-downloaded copy and assert it matches the remote LFS oid. All of it is derivable from `GET /api/models/<repo>/tree/main/<dir>` (the `lfs.oid` field is the sha256), but the call shape is non-obvious.
 - **Evidence** (this session `ses_e8a9aba47ffe9hAKm0m3S0iZhA` via `opencode.db`: cost $0.096 / 179,170 in / 22,539 out / 32,811 reasoning / 11,985,024 cache-read; **111 tool calls = bash 104, webfetch 3, edit 2, websearch 1, question 1**): pinning three model files (one GGUF, two HF safetensors) took **26** curl-invoking bash calls and **5** separate `nix hash convert` runs; two of those failed on `--from hex` (the flag is `base16`), and the HF tree endpoint cost three dead ends before the shape was right (a single-file path 404s, a directory listing returns a list while a file path returns a dict — the same parse crashed twice). The recipe finally used — list the parent dir, pull `lfs.oid`, `nix hash convert --hash-algo sha256 --from base16 --to base32` — was re-derived here and will be re-derived next time, because it lives only in this proposal and in the GOTCHAS entry for this date.
@@ -198,6 +207,7 @@ Rules:
 ---
 
 ## 2026-10-27 — `hda-edit` helper: expand, edit, collapse and verify a Houdini HDA in one command
+- **Status**: moved — Houdini template/upstream repo.
 
 - **Idea**: `tools/hda-edit.sh <hda> [--section PythonCook] [--test script.py]` that removes and rebuilds a temp expansion with `hotl -t`, opens the named section in `$EDITOR` (or prints its path), collapses back with `hotl -l` to a fresh `.hdanc`, atomically replaces the original, runs `hotl -V` to confirm the definition still parses, and optionally runs a `hython` smoke script against a scaffolded project. A `--source-dir <dir>` mode could keep the expanded VCS-friendly tree next to the collapsed file so the edit is reviewable in git.
 - **Evidence** (this session `ses_e817904edffeSvsurcYrXVQuSF` via `opencode.db`: cost $0.275 / 347,176 in / 48,725 out / 105,947 reasoning / 43,302,656 cache-read; **245 tool calls**): the `python_from_file` HDA was edited through the same five-step loop **four times** (dynamic-menu generator, `hou.session` caches, `findFolder` replacement, 4-argument `main` dispatch) — `hotl -t` into a temp dir, edit `Sop_1python__from__file/PythonCook`, `hotl -l` to a new `.hdanc`, copy it into the template, copy it again into a test project, then a `hython` cook. Roughly 30 of the session's calls were that loop or its verification, and each iteration had to re-derive the section path and remember to refresh both copies.
@@ -214,6 +224,7 @@ Rules:
 ---
 
 ## 2026-10-27 — `local-llm-fit` helper: one call to answer "can this GPU run model X at context N, with tool calling?"
+- **Status**: moved — model benchmarking; belongs with the local-LLM project.
 
 - **Idea**: `tools/local-llm-fit.sh <model-tag> [--ctx N]` (or `just llm-fit …`) that loads the model into the local Ollama with a short `keep_alive`, then prints one row: total vs VRAM-resident size (a `size_vram < size` gap means CPU offload), the GPU/CPU KV-cache split from the runner log, load time, generation speed on a fixed prompt, and a canned tool-call probe reporting whether the model returned a native `tool_calls` array or merely tool JSON as text. `--unload` frees it afterwards. That single call replaces the "load at ctx → `/api/ps` + `nvidia-smi` → `/api/chat` with a fake tool → `docker logs | grep layers`" loop, and encodes the two verdict rules that actually decide opencode viability — VRAM residency, and native-vs-text tool calls.
 - **Evidence** (this session `ses_e80dece9cffecSUlmL0QvfpR4c` via `opencode.db`: cost $0.0448 / 181,112 in / 5,636 out / 12,255 reasoning / 2,315,264 cache-read; **45 tool calls = bash 44, edit 1**): ~18 of the 44 bash calls were that probe loop, run four times (qwen2.5-coder:7b, qwen3:8b, qwen2.5-coder-14b, then a 7b re-test) — each pass repeating `curl /api/chat` with `num_ctx`, `curl /api/ps` plus a python one-liner for `size_vram`, `nvidia-smi --query-gpu=memory.used`, and `docker logs ollama | grep offloaded`. The decisive findings (`qwen3:8b` = 9.58 GiB and native `tool_calls`; `qwen2.5-coder:14b` = only 27/49 layers on GPU; `qwen2.5-coder:7b` = tool JSON as text) each cost their own round trip and were not obvious from weights-on-disk alone.
@@ -222,6 +233,7 @@ Rules:
 ---
 
 ## 2026-10-27 — `oc-bench` script: run one fixture repo against N models and print a single pass/fail + cost table
+- **Status**: moved — same benchmarking class; not nixos-config tooling.
 
 - **Idea**: `tools/oc-bench.sh --fixture <dir> --models <m1,m2,…> --prompt-file <p>` that, for each model, copies the fixture to a scratch dir (`git init` + commit for a clean diff), runs `opencode run --pure --format json -m <model>`, then prints one row per model: wall time, steps, tool calls and tool-error count, output tokens, cost, whether the fixture's verification command passed, and the `git diff --stat`. The `--format json` event stream carries all of it already (`step_finish.tokens`/`cost`, `tool_use.state.status`), but every field is a different nested path and has to be re-derived by hand each time.
 - **Evidence** (this session `ses_e80dece9cffecSUlmL0QvfpR4c` via `opencode.db`: cost $0.0822 / 222,212 in / 16,713 out / 30,389 reasoning / 6,864,128 cache-read; **80 tool calls = bash 79, edit 1**): the same inline `python3 - <<PY` block was rewritten **five times** to pull step/tool/error/token/cost counts out of `qwen.json`, `qwen32k.json`, `qwen_slim.json`, `qwen_retry.json`, `flash.json`, plus four hand-rolled run wrappers (copy fixture → `git init` → time → run → `unittest` → `git diff`). Roughly a third of the turn's bash calls were that loop or its parsing, and the parsing is exactly the part that is identical every time.
@@ -230,12 +242,14 @@ Rules:
 ---
 
 ## 2026-11-04 — `st-add-extension` helper: pin a SillyTavern extension (rev + SRI hash + verify + snippet) in one call
+- **Status**: moved — SillyTavern repo.
 
 - **Idea**: `tools/st-add-extension.sh <github-url> [--name <attr>] [--file configurations/nixos/<host>/default.nix]` that (1) resolves the branch HEAD with `git ls-remote`, (2) computes the `fetchgit` SRI hash with `builtins.fetchGit` + `nix hash path` (no failed build needed), (3) verifies it by building `pkgs.fetchgit { fetchSubmodules = true; hash = …; }`, and (4) prints a ready-to-paste `services.sillytavern-nixos.extensions` entry — optionally inserting it. That is exactly the mechanical loop the agent hand-ran twice in this session, and the hash step is the one `GOTCHAS.md:2032` says people get wrong.
 - **Evidence** (this session `ses_e58bab60bffevCkVqrfLAvx5Y1` via `opencode.db`): cost $0.0332 / 105,908 in / 6,501 out / 5,024 reasoning / 3,449,600 cache-read; **53 tool calls** = bash 39, read 9, github_get_file_contents 2, edit 2, github_get_latest_release 1. The same ~7-call sequence — `git ls-remote` → fetch `manifest.json` → `builtins.fetchGit` + `nix hash path` → `nix build` verify → edit config → `nix eval` → `nix fmt --check` — ran **twice** (Chub-Search, then Choices), ~14-18 calls total. Both `github_get_latest_release` calls were wasted: neither repo publishes releases, so the HEAD SHA from `ls-remote` is the only pin.
 - **NOT built this session** (proposal-only). Note the helper must not touch the desktop block: that host force-disables SillyTavern, so its hash-less extension entries never build (GOTCHAS.md:2034).
 
 ## 2026-10-30 — `just validate-template <name>`: collapse the four cold-start `nix` invocations that validating one template costs
+- **Status**: deferred — real but situational; top-10 cap.
 
 - **Idea**: a `justfile` recipe (or `tools/validate-template.sh`) that, for `templates/<name>/`, does the whole gate in one process tree: copy to a scratch dir and `nix flake lock` (see the GOTCHAS entry on untracked paths), `nix flake show`/`nix eval .#devShells.…` to prove it evaluates, `nix fmt --check`, and a `nix develop -c` smoke run that asserts the shellHook actually produced what it promises (here: `.venv/bin/python` present, the kernelspec in `jupyter kernelspec list`, and the declared deps importable). Today those are four separate `nix` invocations, each paying its own eval + substitution cold start, plus a manual `cp -r` detour because the template is untracked.
 - **Evidence** (this session `ses_e71972416ffev0OTH320kUqdYJ` via `opencode.db`: cost $0.056 / 209,954 in / 14,218 out / 4,601,495 cache-read; **78 tool calls over 52 steps**): scaffolding one template ran `nix flake lock`, `nix eval`, `nix fmt --check` and `nix develop --command bash -c …` **as four separate invocations**, and then a fifth (`nix develop`) to re-test after a one-line `.python-version` change — because nothing bundles "lock → eval → format → smoke the hook". Two of those were re-runs of the same command after an edit, which is the pattern a recipe would absorb (`validate-template <name>` as the single post-edit gate).
@@ -273,6 +287,7 @@ Rules:
 - **NOT built this session** (proposal-only).
 
 ## 2026-11-19 — `tools/gcp-can.sh`: one capability probe instead of a dozen `gcloud`/REST round-trips
+- **Status**: moved — GCP/OpenTofu work lives in the python-tofu project.
 
 - **Idea**: a read-only helper that answers "what can this credential actually do here?" in one call — `gcp-can.sh <principal> --project P [--billing-account B] [--org O] [--permissions a,b,c]` — printing (a) the principal's effective bindings at each scope, (b) `projects:testIamPermissions` results **filtered per permission to the scopes where that permission is valid** (so `cloudbilling.*` is probed on the billing account, not the project, instead of returning `400 INVALID_ARGUMENT`), (c) `iam roles describe` for a role's included permissions, and (d) a `--dry-run` mode for the one write that keeps coming up (budget create) that creates and immediately deletes, or uses a read-only preflight where the API has one.
 - **Evidence** (this session `ses_e12f93087ffeEt7QPHCWGpX5X1` via `opencode.db`: 260 tool calls = **shell 195**, webfetch 6, edit 31, write 6, read 5, execute 14, question 2): roughly ten of those shell calls were the same question asked of a different API — `testIamPermissions` **three** times, two of which failed on invalid arguments (`cloudbilling.billingAccounts.update` and `resourcemanager.projects.create` are not valid on a project resource), `iam roles describe` twice (to establish that `roles/billing.user` has no `billing.budgets.*`), `gcloud services quota list` once (fails — it is `alpha`-only), `gcloud storage buckets create --enable-versioning` once (unrecognised flag; must be `buckets update`), and three budget-create probes (403, 403, 200 — the 200 created a stray `permission-probe-3` budget that had to be found and deleted afterwards). Every answer was decisive once obtained; the cost was entirely in guessing which API surface carries it.
@@ -281,6 +296,7 @@ Rules:
 ---
 
 ## 2026-11-24 — `pz-deploy-status <host>`: one JSON preflight instead of a dozen ssh round-trips per deploy
+- **Status**: moved — project-zomboid-servers flake input.
 
 - **Idea**: a read-only app in the pz repo (`nix run .#pz-deploy-status -- server`) that prints one JSON object per host for the `pz-deploy` workflow — `branch`, `trackedDirty`, `memAvailableGi`, `pzPin` (from `flake.lock`), `gameUnit`/`installUnit` states plus their start timestamps, connector item mtime + bundled-mod directory listing, and the last `Workshop content ready` line. `--all` would emit both hosts. The skill currently spells out each of these as its own `ssh` heredoc (Phase 0, Phase 3, Phase 4), so the agent re-derives them one call at a time and re-checks the same five facts before and after activation.
 - **Evidence** (this session `ses_df47ad884ffeb7YtY5Mh16IZDe` via `opencode.db`: cost $0.00, 114,562 in / 13,189 out / 18,685 reasoning / 2,715,392 cache-read; **61 tool calls = shell 57, execute 2, skill 1, read 1, question 1, edit 1**): **19 of the 57 shell calls are `ssh`** into `server`, all of them deploy preflight/verification rather than work — preflight status+branch+pin, memory, clean-checkout, unit states (twice), install-journal tails (three times), connector tree listing, ini inspection, pack-doctor, and post-boot log greps. Several were re-runs of the same query because a first answer was ambiguous (e.g. the server's CST clock made a fresh install look 6h old, and `is-active` caught a unit mid-shutdown). A single typed JSON payload per host would collapse most of them and remove the clock/locale ambiguity by emitting UTC ISO timestamps.
@@ -289,6 +305,7 @@ Rules:
 ---
 
 ## 2026-11-28 — `nix run .#pz-trace`: one bounded call per PZ log/engine question instead of 86 log reads plus 7 jar digs
+- **Status**: moved — project-zomboid-servers flake input.
 
 - **Idea**: a read-only app in the pz repo (`nixos-projectzomboid-servers`) with
   two verbs over the *installed* build, both hard-capped in output:
@@ -324,6 +341,7 @@ Rules:
 - **NOT built this session** (proposal-only).
 
 ## 2026-12-04 — a `nix develop`-free invocation path (and a `just check`) for Python devshell projects
+- **Status**: moved — external ~/Projects/npl repo.
 
 - **Idea**: when a project's devshell already materialises a stable interpreter
   (`./.direnv/python`, a `bin/<tool>` wrapper, or a `.venv`), agent sessions
@@ -362,6 +380,7 @@ Rules:
 ---
 
 ## 2026-12-07 — `tools/colibri-run.sh`: start, stop and measure a colibrì engine as one owned process tree
+- **Status**: moved — local-LLM engine benchmarking; not nixos-config tooling.
 
 - **Idea**: `tools/colibri-run.sh --model <dir> [--ctx N] [--gpu none|vulkan|cuda] [--cap N] [--measure|--stop]` that (a) refuses to start when any `coli serve`/engine is already alive, or stops it first, (b) records the launcher PID and kills the **launcher and its engine children** on stop, then verifies `/sys/class/drm/card*/device/mem_info_vram_used` is back to baseline, (c) waits for `/health`, (d) on `--measure` runs one fixed 120-token decode plus one 4k-token first pass and prints tok/s together with the `[VK] tier … budget`, `cache=N/layer` and `host pool` lines that decide whether the numbers are meaningful. That replaces the hand-run `nohup coli serve … &` → `sleep 55` → `curl /health` → `curl /v1/chat/completions` → python `tok/s` loop, and bakes in the stop rule this session learned the hard way (see the GOTCHAS entry on orphaned engines).
 - **Evidence** (this session `ses_dae6bf2e8ffeEa5ZwEqNJ8BpOD` via `opencode.db`: cost $0.00 / 190,349 in / 28,206 out / 36,503 reasoning / 15,304,320 cache-read; **141 tool calls = shell 115, read 11, edit 10, execute 2, write 1, webfetch 1, question 1**): **27** `coli serve` starts, **20** kill/stop attempts and **20** measurement one-liners (`usage` / `tok/s` parsing). Four measurement rounds were invalid — 0.5, 3.8 and 7.6 tok/s readings were all produced with orphaned engines holding 7 GB of VRAM and ~12 GB of RAM — and two kill attempts terminated the calling shell via `pkill -f`. A correct single-owner runner would have made each round one call and impossible to mis-read.

@@ -57,7 +57,7 @@ entries=$(
 
 is_closed() {
   case "${1,,}" in
-    adopted*|stale*|duplicate*|merged*|superseded*) return 0 ;;
+    adopted*|stale*|duplicate*|merged*|superseded*|moved*|deferred*) return 0 ;;
     *) return 1 ;;
   esac
 }
