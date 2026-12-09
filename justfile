@@ -51,6 +51,10 @@ theme-probe:
 git-preflight *args:
     @tools/git-preflight.sh {{ args }}
 
+# Print the script behind a flake app; --check runs shellcheck on it.
+app-script *args:
+    @tools/app-script.sh {{ args }}
+
 # ── Activation ───────────────────────────────────────────────────────────────
 
 # Activate local configuration
