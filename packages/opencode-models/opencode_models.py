@@ -121,6 +121,44 @@ def capabilities(model: dict) -> set:
     return caps
 
 
+def reasoning_summary(model: dict) -> str | None:
+    """Compact `effort:low|high|max` / `toggle` string from reasoning_options."""
+    options = model.get("reasoning_options")
+    if not options:
+        return None
+    parts = []
+    for option in options:
+        kind = option.get("type", "?")
+        if kind == "effort" and option.get("values"):
+            parts.append("effort:" + "|".join(str(v) for v in option["values"]))
+        elif kind == "toggle":
+            parts.append("toggle")
+        elif kind == "budget_tokens":
+            maximum = option.get("max")
+            parts.append(f"budget:{maximum}" if maximum else "budget")
+        else:
+            parts.append(json.dumps(option, separators=(",", ":")))
+    return ", ".join(parts) or None
+
+
+def reasoning_efforts(model: dict) -> list[str]:
+    """The effort values an `effort` reasoning option allows (empty otherwise)."""
+    for option in model.get("reasoning_options") or []:
+        if option.get("type") == "effort" and option.get("values"):
+            return [str(v) for v in option["values"]]
+    return []
+
+
+def default_effort(model: dict) -> str | None:
+    values = reasoning_efforts(model)
+    if not values:
+        return None
+    for preferred in ("high", "medium"):
+        if preferred in values:
+            return preferred
+    return values[-1]
+
+
 def price(model: dict, key: str) -> float | None:
     return (model.get("cost") or {}).get(key)
 
@@ -235,7 +273,7 @@ def render_table(records: list, args, w_in: float, w_cache: float, w_out: float)
         headers.append("PROVIDER")
     if show_blend:
         headers.append("BLEND")
-    headers += ["$IN", "$OUT", "$CACHE", "CTX", "OUT", "CAPS"]
+    headers += ["$IN", "$OUT", "$CACHE", "CTX", "OUT", "REASONING", "CAPS"]
 
     rows = []
     for rec in records:
@@ -258,6 +296,7 @@ def render_table(records: list, args, w_in: float, w_cache: float, w_out: float)
             ),
             fmt_tokens(limit.get("context")),
             fmt_tokens(limit.get("output")),
+            reasoning_summary(rec) or "—",
             " ".join(sorted(caps)),
         ]
         rows.append(row)
@@ -323,8 +362,14 @@ def render_info(rec: dict) -> str:
         f"modalities:   in=[{', '.join(mods) or '—'}] "
         f"out=[{', '.join((rec.get('modalities') or {}).get('output') or []) or '—'}]"
     )
-    if rec.get("reasoning_options") is not None:
-        lines.append(f"reasoning:    {json.dumps(rec['reasoning_options'])}")
+    summary = reasoning_summary(rec)
+    if summary:
+        lines.append(f"reasoning:    {summary}")
+        efforts = reasoning_efforts(rec)
+        if efforts:
+            lines.append(f"  efforts:    {', '.join(efforts)} (default: {default_effort(rec)})")
+    elif rec.get("reasoning"):
+        lines.append("reasoning:    on (no reasoning_options advertised)")
     lines.append(f"temperature:  {rec.get('temperature', '—')}")
     lines.append(f"open weights: {rec.get('open_weights', '—')}")
     return "\n".join(lines)
@@ -366,6 +411,38 @@ def apply_filters(records: list, args) -> list:
     return out
 
 
+def render_snippet(rec: dict, effort: str | None) -> str:
+    provider = rec.get("provider", "?")
+    model = rec.get("id", "?")
+    efforts = reasoning_efforts(rec)
+    lines = [f"# provider: {provider}", f"# model:    {model}"]
+    if efforts:
+        lines.append(f"# allowed efforts: {' | '.join(efforts)}")
+        chosen = effort or default_effort(rec)
+        if chosen not in efforts:
+            lines.append(f"# warning: '{chosen}' is not an allowed effort ({' | '.join(efforts)})")
+    elif reasoning_summary(rec):
+        lines.append(
+            f"# reasoning options: {reasoning_summary(rec)} — no effort values, "
+            "so reasoningEffort does not apply here"
+        )
+        chosen = None
+    else:
+        lines.append("# no reasoning_options advertised — reasoning is off/inert here")
+        chosen = None
+
+    if chosen:
+        lines.append(
+            f'programs.opencode.settings.providers.{provider}.models."{model}".settings.reasoningEffort = "{chosen}";'
+        )
+        lines.append("")
+        lines.append("# per-agent override (overrides the model default for that agent):")
+        lines.append(
+            f'my.programs.opencode.agents.build.extraOptions.reasoningEffort = "{chosen}";'
+        )
+    return "\n".join(lines)
+
+
 # ── Main ──────────────────────────────────────────────────────────────────────
 
 
@@ -402,6 +479,14 @@ def parse_args(argv=None):
     p.add_argument("--refresh", action="store_true", help="bypass the on-disk cache")
     p.add_argument("--json", action="store_true", help="emit raw JSON of the filtered models")
     p.add_argument("-i", "--info", metavar="MODEL", default=None, help="full detail for one model id")
+    p.add_argument(
+        "--snippet", metavar="MODEL", default=None,
+        help="print the ready-to-paste Nix reasoning-effort pin for one model",
+    )
+    p.add_argument(
+        "--effort", default=None,
+        help="effort value for --snippet (default: high when allowed, else the last value)",
+    )
     return p.parse_args(argv)
 
 
@@ -416,6 +501,16 @@ def main(argv=None):
 
     catalog = load_catalog(args.refresh)
     records = collect_models(catalog, args.provider)
+
+    if args.snippet:
+        rec = next((r for r in records if r.get("id") == args.snippet), None)
+        if rec is None:
+            sys.stderr.write(
+                f"error: model '{args.snippet}' not found under provider '{args.provider}'.\n"
+            )
+            sys.exit(1)
+        print(render_snippet(rec, args.effort))
+        return
 
     if args.info:
         rec = next((r for r in records if r.get("id") == args.info), None)

@@ -94,14 +94,20 @@ my.programs.opencode.model = "opencode-go/deepseek-v4.1-flash";
 Effort is **not** a free-form knob — the allowed values come from the model's
 models.dev `reasoning_options` (e.g. `deepseek-v4.1-flash` = `low|high|max`,
 `muse-spark-1.3-contributor` = `minimal|low|medium|high|xhigh`,
-`longcat-2.5-preview-free` = a plain toggle). The `opencode-models` table does
-**not** show them; read `https://models.dev/api.json` → `opencode-go.models.<id>.reasoning_options`.
+`longcat-2.5-preview-free` = a plain toggle). The `opencode-models` table shows
+them in its **REASONING** column (`effort:low|high|max`), and
+`opencode-models --snippet <id>` prints the ready-to-paste pin:
+
+```bash
+nix run .#opencode-models -- --snippet deepseek-v4.1-flash
+nix run .#opencode-models -- --info deepseek-v4.1-flash   # allowed + default effort
+```
 
 Set it **per model** (applies to every dispatch of that model, including
-fallback-chain rungs) via the model-level options block:
+fallback-chain rungs) via the model-level settings block:
 
 ```nix
-programs.opencode.settings.provider.opencode-go.models."deepseek-v4.1-flash".options.reasoningEffort = "high";
+programs.opencode.settings.providers.opencode-go.models."deepseek-v4.1-flash".settings.reasoningEffort = "high";
 ```
 
 or **per agent** via `extraOptions` (overrides the model default for that agent):
