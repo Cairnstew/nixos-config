@@ -106,10 +106,45 @@ from a local `file://` manifest, applies to every profile and keeps the store
 extension ID). `my.programs.helium.extensions` (Web Store IDs) does **not**
 install in Helium — its updater omits `prodversion` and the store answers
 `noupdate`; see `modules/nixos/helium/README.md`.
-`--load-extension=<dir>` also works and can be passed through `flags` for a
-per-user unpacked extension — but the extension ID is derived from the path, so
-point it at a stable symlink (not a `/nix/store` path) or the ID changes on
-every rebuild.
+
+## Writing your own extension (in this repo)
+
+Helium has no plugin API of its own — a "plugin" is a Chromium MV3 extension
+(plus the standard `chrome.userScripts` API for injecting scripts). Since an
+extension is just static files, it can be built by Nix and loaded unpacked from
+the store:
+
+```nix
+# my.programs.helium.flags (per user, from this module)
+flags = [
+  "--load-extension=${pkgs.runCommand "my-ext" { } ''
+    mkdir -p $out
+    cp ${./my-ext/manifest.json} $out/manifest.json
+    cp ${./my-ext/background.js} $out/background.js
+  ''}"
+];
+```
+
+**Pin the extension ID with a `key` in `manifest.json`.** Without it Chromium
+derives the ID from the directory path, so every rebuild (new `/nix/store` hash)
+becomes a *different* extension and loses its storage/settings. With a `key`,
+the ID is `sha256(SPKI DER)[:16]` mapped to `a-p` and stays put no matter where
+the directory lives — verified against Helium 0.22.7.1: the same manifest loaded
+from `/tmp/ext` and from a `/nix/store/…-my-ext` path produced the same ID.
+Generate a keypair once with `chrome://extensions → Pack extension` (it writes
+the `.pem`) and paste the public key's base64 SPKI into the manifest.
+
+A native-messaging host (for OS integration — clipboard, a NixOS service, …) is
+found by Helium in `~/.config/net.imput.helium/NativeMessagingHosts/` or
+`/etc/chromium/native-messaging-hosts/`, and its `allowed_origins` must list
+`chrome-extension://<the pinned ID>/`.
+
+Iteration: develop in a writable directory and point `--load-extension` at it
+(the flag takes a path, so a plain checkout works), then move it into Nix when
+stable — the store path is read-only, so edits there need a rebuild plus a
+browser restart. For distribution to other users, force-install a **signed**
+CRX through `pinnedExtensions` instead (unpacked extensions load only from the
+`flags` of the profile that started the browser).
 
 ## Upgrades (automatic)
 
