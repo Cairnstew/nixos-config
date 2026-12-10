@@ -650,7 +650,7 @@ day-to-day use — each module's `options.nix` remains the exhaustive source.
 | `my.system.userDefaults.enable` | bool | `false` | User default applications |
 | `my.system.nix-ld.enable` | bool | `false` | nix-ld loader — run unpatched ELF binaries (Zed's downloaded language servers, ruff, generic Node) |
 | `my.system.nix-ld.libraries` | list | `[]` | Libraries *appended* to nixpkgs' default nix-ld set |
-| `my.programs.zed-editor.extraPackages` | list | `[ pkgs.nixd ]` | Packages on Zed's PATH only (dev profile default: nixd for the `nix` extension) |
+| `my.programs.zed-editor.extraPackages` | list | `[]` | Packages on Zed's PATH only (zed is off by default; set `[ pkgs.nixd ]` when enabling it for the `nix` extension) |
 
 ## my.desktop.gnome.* (GNOME Desktop)
 

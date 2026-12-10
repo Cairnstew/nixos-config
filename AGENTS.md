@@ -233,7 +233,7 @@ my.profiles = {
 |---------|---------|----------|
 | `common` | Basic shell tools | bash, zsh, direnv, gh, ghostty, just, yazi, superfile |
 | `desktop` | GUI applications | firefox, discord, spotify, obs-studio, obsidian, thunderbird, … |
-| `development` | Dev tools | vscode, zed-editor, cudatext, obsidian |
+| `development` | Dev tools | vscode, cudatext, obsidian (zed is opt-in per host) |
 | `server` | Server user | minimal GUI (firefox off, vscode on) |
 | `minimal` | Essential only | bash only |
 
