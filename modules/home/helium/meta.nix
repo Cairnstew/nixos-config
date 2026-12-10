@@ -1,8 +1,8 @@
 {
   name = "helium";
-  description = "Helium browser (Chromium-based, no Google services) with declarative flags, Chrome Enterprise policies and force-installed extensions.";
+  description = "Helium browser (Chromium-based, no Google services) with declarative flags, Chrome Enterprise policies, force-installed extensions and optional Widevine DRM.";
   category = "programs";
-  tags = [ "browser" "helium" "chromium" "web" ];
+  tags = [ "browser" "helium" "chromium" "web" "drm" "widevine" ];
   provides = [ "my.programs.helium" ];
   expects = [ "flake.inputs.helium" ];
   complexity = "simple";

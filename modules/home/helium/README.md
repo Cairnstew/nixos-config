@@ -9,7 +9,7 @@ Two modules, by necessity:
 
 | Layer | Module | Owns |
 |---|---|---|
-| User | `modules/home/helium` | `enable`, `package`, `flags`, `defaultBrowser`, `profileDir`, `initialPrefs`, `initialBookmarks` |
+| User | `modules/home/helium` | `enable`, `package`, `flags`, `defaultBrowser`, `profileDir`, `initialPrefs`, `initialBookmarks`, `widevine` |
 | System | `modules/nixos/helium` | `policies`, `recommendedPolicies`, `extensions`, `homepage`, `defaultSearch`, `bookmarksBar`, `bookmarks`, `bookmarksFolder` |
 
 ## Options (home)
@@ -23,6 +23,8 @@ Two modules, by necessity:
 | `my.programs.helium.profileDir` | `${config.xdg.configHome}/net.imput.helium` | User-data directory the seeds write into |
 | `my.programs.helium.initialPrefs` | `{}` | Chromium prefs seeded into `Default/Preferences` (fresh profile only) |
 | `my.programs.helium.initialBookmarks` | `[]` | Bookmarks seeded into the bookmarks bar (fresh profile only) |
+| `my.programs.helium.widevine.enable` | `false` | Link the Widevine CDM into the profile for DRM playback (Spotify Web, Netflix) |
+| `my.programs.helium.widevine.package` | `pkgs.widevine-cdm` | CDM package (unfree) |
 
 Policies, extensions and the read-only managed bookmark folder are declared on
 the **system** side — see `modules/nixos/helium/README.md`; Helium ignores
@@ -43,6 +45,7 @@ my.programs.helium = {
 my.programs.helium = {
   enable = true;
   flags = [ "--password-store=gnome-libsecret" ]; # desktop keyring
+  widevine.enable = true;                         # Spotify Web / Netflix
 };
 ```
 
@@ -95,6 +98,28 @@ Verified against Helium 0.22.7.1 (Chromium 158): seeded prefs are adopted at
 runtime (a seeded `intl.selected_languages = "fr-FR,fr"` shows up as
 `navigator.language`), seeded bookmarks load into the bookmarks bar, and
 Chromium does not verify the `Bookmarks` checksum on read.
+
+## Widevine (Spotify Web, Netflix)
+
+Helium does not ship the Widevine CDM, so EME sites cannot play from a stock
+profile. Enabling `my.programs.helium.widevine.enable`:
+
+- symlinks `${pkgs.widevine-cdm}/share/google/chrome/WidevineCdm` into
+  `${profileDir}/WidevineCdm/<version>`, and
+- writes `latest-component-updated-widevine-cdm` with
+  `{"Path":"<profileDir>/WidevineCdm/<version>"}`,
+
+which is the hint file Chromium reads at startup. Restart Helium after the first
+activation; `chrome://media-internals` / `helium://policy` are not involved, and
+EME is not a policy. The package is unfree; the repo sets
+`nixpkgs.config.allowUnfree = true`.
+
+The workstation profile enables this already (`my.programs.helium.widevine.enable
+= true`). ClearKey stays unsupported, which is fine — Spotify needs Widevine.
+
+Do not judge support from a headless or `file://` probe: Helium and nixpkgs
+Chromium both report `NotSupportedError` there even when headful playback works.
+See GOTCHAS.md.
 
 ## Appearance (UI-only) and extensions
 
@@ -160,8 +185,10 @@ daily CI rewrites its `version` + `sha256`. Build/run the pinned package with
 
 ## Caveats
 
-- **No Widevine DRM** — Netflix, Spotify Web, Prime Video won't play. Keep
-  Firefox for those.
+- **Widevine is opt-in.** The CDM is not shipped; `widevine.enable` links
+  `pkgs.widevine-cdm` (unfree) into the profile. Without it, Spotify Web,
+  Netflix and Prime Video won't play — use the Spotify desktop client or
+  Firefox instead.
 - **No sync service**; bookmarks/passwords stay local (1Password via extension).
 - **No built-in password manager** (patched out upstream).
 - Pre-1.0 upstream; a bad release surfaces as a normal flake-update PR.

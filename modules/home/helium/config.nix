@@ -53,6 +53,29 @@ let
         $DRY_RUN_CMD chmod 0600 "$profile/Default/Bookmarks"
       fi
     '';
+
+  # ── Widevine CDM ──────────────────────────────────────────────────────────
+  # Chromium only loads a CDM that the per-profile hint file points at, and the
+  # hinted directory must live under <profile>/WidevineCdm. Nixpkgs' package
+  # already has the component layout (manifest.json + linux_x64/libwidevinecdm.so).
+  widevineCdm = "${cfg.widevine.package}/share/google/chrome/WidevineCdm";
+  widevineVersion = (builtins.fromJSON (builtins.readFile "${widevineCdm}/manifest.json")).version;
+  widevineHint = pkgs.writeText "helium-widevine-hint.json" (
+    builtins.toJSON { Path = "${cfg.profileDir}/WidevineCdm/${widevineVersion}"; }
+  );
+
+  widevineScript = ''
+    cdmRoot=${lib.escapeShellArg "${cfg.profileDir}/WidevineCdm"}
+    cdmDir="$cdmRoot/${widevineVersion}"
+    $DRY_RUN_CMD mkdir -p "$cdmRoot"
+    # Keep a real component-updated CDM if Chromium placed one there; replace
+    # only our own symlink (or an absent path).
+    if [ -L "$cdmDir" ] || [ ! -e "$cdmDir" ]; then
+      $DRY_RUN_CMD ln -sfn ${lib.escapeShellArg widevineCdm} "$cdmDir"
+    fi
+    $DRY_RUN_CMD cp ${widevineHint} "$cdmRoot/latest-component-updated-widevine-cdm"
+    $DRY_RUN_CMD chmod 0644 "$cdmRoot/latest-component-updated-widevine-cdm"
+  '';
 in
 {
   config = lib.mkIf cfg.enable {
@@ -65,6 +88,12 @@ in
 
     home.activation.seedHeliumProfile = lib.mkIf (seedPrefs || seedBookmarks) (
       lib.hm.dag.entryAfter [ "writeBoundary" ] seedScript
+    );
+
+    # Runs on every activation (idempotent): the CDM path and hint must exist
+    # before the next Helium start, and a package bump changes the version.
+    home.activation.seedHeliumWidevine = lib.mkIf cfg.widevine.enable (
+      lib.hm.dag.entryAfter [ "writeBoundary" ] widevineScript
     );
   };
 }

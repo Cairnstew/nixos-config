@@ -11,7 +11,7 @@
 # (modules/nixos/helium) — Helium only reads /etc/chromium/policies.
 { flake, lib, pkgs, config, ... }:
 let
-  inherit (lib) literalExpression mkOption types;
+  inherit (lib) literalExpression mkEnableOption mkOption types;
   system = pkgs.stdenv.hostPlatform.system;
 
   # Shared with modules/nixos/helium so both bookmark channels take one shape.
@@ -131,6 +131,28 @@ in
         file is only written when `Default/Bookmarks` does not exist, so this
         never clobbers bookmarks the user added in the browser.
       '';
+    };
+
+    widevine = {
+      enable = mkEnableOption "the Widevine CDM for DRM playback (Spotify Web, Netflix, Prime Video)";
+
+      package = mkOption {
+        type = types.package;
+        default = pkgs.widevine-cdm;
+        defaultText = literalExpression "pkgs.widevine-cdm";
+        description = ''
+          Package providing the Widevine CDM. It must contain
+          `share/google/chrome/WidevineCdm/manifest.json` and the matching
+          `_platform_specific/linux_x64/libwidevinecdm.so`; nixpkgs'
+          `widevine-cdm` does. The package is unfree (the repo sets
+          `nixpkgs.config.allowUnfree = true`).
+
+          Helium does not ship the CDM, and a fresh profile's `WidevineCdm`
+          directory is empty. This option symlinks the package into that
+          directory and writes Chromium's `latest-component-updated-widevine-cdm`
+          hint file, so the CDM is registered on the next browser start.
+        '';
+      };
     };
   };
 }

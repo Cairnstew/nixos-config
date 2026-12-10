@@ -114,6 +114,10 @@ in
             minimal_location_bar = true;
           };
         };
+        # Spotify Web / Netflix need the Widevine CDM, which Helium does not
+        # ship. The module links the unfree package into the profile and writes
+        # Chromium's component hint; restart Helium after the first activation.
+        widevine.enable = lib.mkDefault true;
       };
       discord.tui = {
         enable = lib.mkDefault false;

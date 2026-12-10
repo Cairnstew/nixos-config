@@ -7,6 +7,7 @@ let
 
   bookmarksLib = import ../../nixos/helium/bookmarks.nix { inherit lib; };
   seedsProfile = cfg.initialPrefs != { } || cfg.initialBookmarks != [ ];
+  widevineManifest = "${cfg.widevine.package}/share/google/chrome/WidevineCdm/manifest.json";
 in
 {
   config = lib.mkIf cfg.enable {
@@ -26,6 +27,19 @@ in
       {
         assertion = seedsProfile == (config.home.activation ? seedHeliumProfile);
         message = "my.programs.helium: the profile seed runs only when `initialPrefs` or `initialBookmarks` is set (an empty activation script would be dead weight).";
+      }
+      {
+        assertion =
+          !cfg.widevine.enable
+          || (
+            builtins.pathExists widevineManifest
+            && (builtins.fromJSON (builtins.readFile widevineManifest) ? version)
+          );
+        message = "my.programs.helium.widevine.package: expected share/google/chrome/WidevineCdm/manifest.json with a `version` (nixpkgs' widevine-cdm does).";
+      }
+      {
+        assertion = !cfg.widevine.enable || (config.home.activation ? seedHeliumWidevine);
+        message = "my.programs.helium.widevine.enable: the CDM activation script was not registered.";
       }
     ];
   };

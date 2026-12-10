@@ -280,6 +280,8 @@ day-to-day use — each module's `options.nix` remains the exhaustive source.
 | `my.programs.helium.profileDir` | str | `''${config.xdg.configHome}/net.imput.helium` | Profile dir the per-user seeds write into |
 | `my.programs.helium.initialPrefs` | attrs | `{}` | Chromium prefs seeded into `Default/Preferences` — fresh profile only |
 | `my.programs.helium.initialBookmarks` | list of {name,url,children} | `[]` | Editable bookmarks seeded into the bar — fresh profile only |
+| `my.programs.helium.widevine.enable` | bool | `false` | Link the unfree Widevine CDM into the profile so DRM sites (Spotify Web, Netflix) play |
+| `my.programs.helium.widevine.package` | package | `pkgs.widevine-cdm` | Widevine CDM package |
 | `my.programs.helium.defaultBrowser` | bool | `false` | Make Helium the http(s)/HTML handler (mkForce over `my.system.userDefaults`) |
 | `my.programs.qutebrowser.enable` | bool | `false` | qutebrowser with 1Password userscript + Google sign-in UA fix |
 | `my.programs.qutebrowser.onePassword.enable` | bool | `true` | Install/bind the 1Password `op` userscript |
