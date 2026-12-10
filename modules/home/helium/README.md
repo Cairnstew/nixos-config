@@ -62,7 +62,7 @@ module uses it exactly once:
 my.programs.helium = {
   initialPrefs = {
     helium.browser = {
-      layout = 1;                  # 0 classic / 1 compact / 2 vertical
+      layout = 1;                  # 0 classic / 1 compact / 2 vertical / 3 dynamic
       zen_mode = true;
       centered_location_bar = false;
       minimal_location_bar = true;
@@ -96,7 +96,7 @@ Chromium does not verify the `Bookmarks` checksum on read.
 
 Settings with no policy equivalent stay in `helium://settings → Appearance`
 unless seeded with `initialPrefs` above: `helium.browser.layout` (`0` classic /
-`1` compact / `2` vertical), `zen_mode`, `zen_mode_*_pinned`, `ui_density`,
+`1` compact / `2` vertical / `3` dynamic), `zen_mode`, `zen_mode_*_pinned`, `ui_density`,
 `minimal_location_bar`, `centered_location_bar`, `rounded_frame`, `show_*`
 buttons, `mru_tab_cycling`.
 

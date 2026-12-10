@@ -19,7 +19,7 @@ these files also apply to any other Chromium-family browser on the host.
 | `my.programs.helium.recommendedPolicies` | `{}` | Overridable defaults → `…/recommended/helium.json` |
 | `my.programs.helium.extensions` | `[]` | Chrome Web Store IDs force-installed via `ExtensionSettings` — **does not install in Helium**, see below |
 | `my.programs.helium.pinnedExtensions` | `[]` | CRX packages (`id`/`version` passthru) force-installed from the Nix store — the channel that works |
-| `my.programs.helium.homepage` | `null` | `HomepageLocation` + `ShowHomeButton` (recommended) |
+| `my.programs.helium.homepage` | `null` | `HomepageLocation` + `HomepageIsNewTabPage = false` + `ShowHomeButton` (recommended) |
 | `my.programs.helium.defaultSearch` | `null` | `duckduckgo`/`startpage`/`brave`/`kagi`/`google`/`ecosia`/`qwant` |
 | `my.programs.helium.bookmarksBar` | `null` | `BookmarkBarEnabled` (recommended) |
 | `my.programs.helium.bookmarks` | `[]` | Bookmarks pinned into a read-only `ManagedBookmarks` folder |
@@ -109,7 +109,7 @@ that file).
 ## What is *not* configurable here
 
 - **Helium's own UI settings** (`helium.browser.layout` = 0 classic / 1 compact
-  / 2 vertical, `zen_mode`, `ui_density`, `centered_location_bar`, …) are normal
+  / 2 vertical / 3 dynamic, `zen_mode`, `ui_density`, `centered_location_bar`, …) are normal
   profile prefs, not policies. Helium does not read
   `/etc/chromium/initial_preferences` (verified with `strace`), so they cannot be
   seeded system-wide — the home module's `initialPrefs` writes them straight into

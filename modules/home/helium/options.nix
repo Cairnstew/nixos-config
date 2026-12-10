@@ -79,7 +79,7 @@ in
       example = literalExpression ''
         {
           helium.browser = {
-            layout = 1;                  # 0 classic / 1 compact / 2 vertical
+            layout = 1;                  # 0 classic / 1 compact / 2 vertical / 3 dynamic
             zen_mode = true;
             centered_location_bar = false;
             minimal_location_bar = true;

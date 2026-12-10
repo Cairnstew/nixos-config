@@ -94,8 +94,11 @@ in
       default = null;
       example = "https://nixos.org";
       description = ''
-        Home button target (`HomepageLocation`, plus `ShowHomeButton`), as a
-        recommended policy. Leave unset to keep Helium's new-tab page.
+        Home button target (`HomepageLocation`, plus `HomepageIsNewTabPage =
+        false` and `ShowHomeButton = true`), as recommended policies. The
+        new-tab-page opt-out is required: without it the home page stays the New
+        Tab Page and `HomepageLocation` has no effect. Leave unset to keep
+        Helium's new-tab page.
       '';
     };
 

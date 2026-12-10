@@ -51,6 +51,19 @@ in
       message = "my.programs.helium.bookmarksBar: the recommended policy file is missing BookmarkBarEnabled.";
     }
     {
+      assertion =
+        cfg.homepage == null
+        || (
+          let
+            recommended = builtins.fromJSON recommendedText;
+          in
+          recommended.HomepageLocation == cfg.homepage
+          && (recommended.HomepageIsNewTabPage or null) == false
+          && (recommended.ShowHomeButton or false)
+        );
+      message = "my.programs.helium.homepage: the recommended policy file must contain HomepageLocation, HomepageIsNewTabPage = false and ShowHomeButton = true (HomepageLocation alone has no effect while the homepage is the New Tab Page).";
+    }
+    {
       assertion = bookmarksLib.isWellFormed cfg.bookmarks;
       message = "my.programs.helium.bookmarks: every entry needs exactly one of `url` (a bookmark) or `children` (a folder).";
     }

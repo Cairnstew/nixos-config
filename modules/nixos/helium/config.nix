@@ -114,6 +114,10 @@ let
 
   recommended = cfg.recommendedPolicies // searchPolicies // lib.optionalAttrs (cfg.homepage != null) {
     HomepageLocation = cfg.homepage;
+    # `HomepageLocation` only sets the URL; without this the homepage is still
+    # the New Tab Page, and Chromium documents that HomepageLocation then has
+    # no effect. The two always travel together.
+    HomepageIsNewTabPage = false;
     ShowHomeButton = true;
   } // lib.optionalAttrs (cfg.bookmarksBar != null) {
     BookmarkBarEnabled = cfg.bookmarksBar;
