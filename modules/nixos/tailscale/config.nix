@@ -143,6 +143,14 @@ in
               EXTRA="${cfg.ssh.extraHostConfig}"
 
               mkdir -p "$SSH_DIR"
+              # This unit runs as root, so a directory it creates is root:root —
+              # which makes the user-owned `config.d/vscode` seed in Home
+              # Manager's activation fail with EACCES ("Permission denied") and
+              # abort home-manager-<user>.service, failing the whole switch with
+              # status 4 (2026-12-10 on desktop). Hand the directory back to its
+              # owner on every run so both writers agree, including hosts where
+              # an earlier generation already created it as root.
+              chown "${cfg.ssh.user}" "$SSH_DIR"
 
               cat > "$SSH_FILE" << 'EOF'
               # BEGIN tailscale-managed — generated from live tailscale status
