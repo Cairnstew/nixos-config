@@ -78,6 +78,7 @@ in
       default = { };
       example = literalExpression ''
         {
+          profile.name = "Sean Cairns"; # avatar-menu profile display name
           helium.browser = {
             layout = 1;                  # 0 classic / 1 compact / 2 vertical / 3 dynamic
             zen_mode = true;
@@ -92,6 +93,7 @@ in
         only way to set Helium's own UI settings (`helium.browser.layout`,
         `zen_mode`, `centered_location_bar`, …) from Nix, because Helium reads
         neither user-level policy files nor `/etc/chromium/initial_preferences`.
+        The same channel seeds `profile.name` (the avatar-menu display name).
 
         **Seeded once.** The file is written only when
         {file}`Default/Preferences` does not exist yet — a fresh user, or a

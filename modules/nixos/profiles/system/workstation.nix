@@ -5,7 +5,7 @@ let
   cfg = config.my.profiles.workstation;
   # Get preferences from flake config for defaults
   prefs = flake.config.preferences or { };
-  inherit (flake.config.me) username;
+  inherit (flake.config.me) fullname username;
 
   # Repo packages (`packages/`) are perSystem outputs, not nixpkgs attributes.
   selfPkgs = flake.inputs.self.packages.${pkgs.stdenv.hostPlatform.system};
@@ -105,6 +105,9 @@ in
         # profile that has no `Default/Preferences` yet; Chromium owns the file
         # afterwards, so this documents intent and fixes fresh profiles only.
         initialPrefs = lib.mkDefault {
+          # Avatar-menu profile display name. `me.fullname` is the flake's UI
+          # name; the Unix username would read as "seanc" here.
+          profile.name = fullname;
           helium.browser = {
             layout = 3; # 0 classic / 1 compact / 2 vertical / 3 dynamic
             centered_location_bar = true;

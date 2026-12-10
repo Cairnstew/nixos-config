@@ -61,6 +61,7 @@ module uses it exactly once:
 ```nix
 my.programs.helium = {
   initialPrefs = {
+    profile.name = "Sean Cairns";  # avatar-menu profile display name
     helium.browser = {
       layout = 1;                  # 0 classic / 1 compact / 2 vertical / 3 dynamic
       zen_mode = true;
@@ -75,6 +76,9 @@ my.programs.helium = {
 };
 ```
 
+- `profile.name` seeds the profile display name shown in the avatar menu; it is
+  adopted into `Local State.profile.info_cache` on first run (verified against
+  Helium 0.22.7.1). The workstation profile sets it to `flake.config.me.fullname`.
 - The activation script writes `Default/Preferences` and/or
   `Default/Bookmarks` **only when the file does not exist** (a fresh user, or a
   wiped `profileDir`). Chromium owns both files afterwards: editing these
