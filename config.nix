@@ -266,9 +266,9 @@
     # Consumed by: build distribution, remote builder configuration.
     desktop-dlstflt = { ip = "100.111.231.84"; hostname = "desktop-dlstflt"; magicDnsName = "desktop-dlstflt.tail685690.ts.net"; };
 
-    # (New) Desktop PC — dual-boot NixOS + Windows 11.
-    # TODO: Fill in IP/hostname after first install and Tailscale login.
-    # desktop = { ip = "..."; hostname = "desktop"; magicDnsName = "..."; };
+    # Desktop PC — dual-boot NixOS + Windows 11.
+    # Consumed by: Helium home page (dashboard URL), tailnet SSH aliases.
+    desktop = { ip = "100.121.125.58"; hostname = "desktop"; magicDnsName = "desktop.tail685690.ts.net"; };
   };
 
   # ============================================================================
