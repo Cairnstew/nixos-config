@@ -9,6 +9,26 @@ let
 
   # Repo packages (`packages/`) are perSystem outputs, not nixpkgs attributes.
   selfPkgs = flake.inputs.self.packages.${pkgs.stdenv.hostPlatform.system};
+
+  # This host's tailnet record, when it is registered in flake.config.tailnet.
+  selfTailnet =
+    lib.findFirst (host: host.hostname == config.networking.hostName) null
+      (lib.attrValues (flake.config.tailnet or { }));
+
+  # The service dashboard URL for the Helium Home button: only when this host
+  # actually serves the dashboard over `tailscale serve` and its MagicDNS name
+  # is known. Otherwise the homepage stays unset (Helium's new-tab page).
+  dashboardUrl =
+    if
+      config.my.services.proxy.enable
+      && config.my.services.proxy.dashboard.enable
+      && config.my.services.proxy.tailscaleServe.enable
+      && selfTailnet != null
+      && selfTailnet.magicDnsName != null
+    then
+      "https://${selfTailnet.magicDnsName}/"
+    else
+      null;
 in
 {
   config = lib.mkIf cfg.enable {
@@ -52,7 +72,16 @@ in
     # /etc/chromium/policies/… (modules/nixos/helium/README.md), the browser
     # itself installed per-user by the home module (below).
     my.programs.helium = {
-      bookmarksBar = lib.mkDefault false;
+      # The live profile shows the bar. BookmarkBarEnabled maps to
+      # `bookmark_bar.show_on_all_tabs`, and the module writes it as a
+      # *recommended* policy, so a browser-side override still wins.
+      bookmarksBar = lib.mkDefault true;
+      # Helium's compiled default is DuckDuckGo; pin it so a re-onboard or an
+      # upstream default change cannot move it.
+      defaultSearch = lib.mkDefault "duckduckgo";
+      # Home button → this host's service dashboard when it is exposed over
+      # `tailscale serve` (derived in the let block above).
+      homepage = lib.mkDefault dashboardUrl;
       # Helium has no password manager and no sync, so 1Password is
       # force-installed by policy instead. It must be a pinned CRX, not a Web
       # Store ID: Helium's extension updater omits `prodversion`, the store
@@ -72,6 +101,16 @@ in
         # profile); without one Helium falls back to its built-in basic store,
         # so the flag is inert but harmless on the Hyprland hosts.
         flags = lib.mkDefault [ "--password-store=gnome-libsecret" ];
+        # Manual UI choices from the live desktop profile. Seeded into a
+        # profile that has no `Default/Preferences` yet; Chromium owns the file
+        # afterwards, so this documents intent and fixes fresh profiles only.
+        initialPrefs = lib.mkDefault {
+          helium.browser = {
+            layout = 3; # 0 classic / 1 compact / 2 vertical / 3 dynamic
+            centered_location_bar = true;
+            minimal_location_bar = true;
+          };
+        };
       };
       discord.tui = {
         enable = lib.mkDefault false;
