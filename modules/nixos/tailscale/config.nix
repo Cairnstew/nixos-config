@@ -104,8 +104,12 @@ in
         };
       };
 
-      # Runtime SSH config generator — fetches live device list from tailscale status
-      # Gracefully handles the case where tailscale isn't authenticated yet
+      # Runtime SSH config generator — fetches live device list from tailscale
+      # status. Bounded wait so a boot-time race with tailscaled produces a
+      # retry instead of a header-only file (2026-12-10: the oneshot ran in the
+      # same second tailscaled came up without network, wrote 141 bytes, exited
+      # 0, and RemainAfterExit meant it never ran again). The companion timer
+      # refreshes the list so devices that come online later still appear.
       systemd.services.tailscale-ssh-config = {
         description = "Generate SSH config from live tailscale device list";
         after = [ "tailscaled.service" "network-online.target" ];
@@ -113,15 +117,25 @@ in
         wantedBy = [ "multi-user.target" ];
         serviceConfig = {
           Type = "oneshot";
-          RemainAfterExit = true;
-          Restart = "on-failure";
-          RestartSec = "30";
+          # Inactive after exit so the timer can re-run it.
+          RemainAfterExit = false;
+          ExecStartPre = pkgs.writeShellScript "tailscale-ssh-config-wait" ''
+            set -eu
+            for _ in $(${pkgs.coreutils}/bin/seq 1 30); do
+              if ${pkgs.tailscale}/bin/tailscale status --json > /dev/null 2>&1; then
+                exit 0
+              fi
+              ${pkgs.coreutils}/bin/sleep 2
+            done
+            echo "tailscale API not reachable yet; the timer will retry" >&2
+            exit 1
+          '';
           ExecStart =
             let
               sshKey = if cfg.ssh.identityFile != null then toString cfg.ssh.identityFile else "";
             in
             pkgs.writeShellScript "tailscale-ssh-config" ''
-              set -uo pipefail
+              set -euo pipefail
 
               SSH_DIR="/home/${cfg.ssh.user}/.ssh/config.d"
               SSH_FILE="$SSH_DIR/tailscale"
@@ -136,36 +150,50 @@ in
 
               EOF
 
-              # Capture tailscale status — may fail if not authenticated yet
-              TS_STATUS=$(${pkgs.tailscale}/bin/tailscale status --json 2>/dev/null || true)
+              # No `|| true`: a failed query must fail the unit so the timer
+              # (and the ExecStartPre gate) retry instead of leaving an empty
+              # host list that looks healthy.
+              TS_STATUS=$(${pkgs.tailscale}/bin/tailscale status --json)
 
-              if [ -n "$TS_STATUS" ]; then
-                echo "$TS_STATUS" | ${pkgs.jq}/bin/jq \
-                  --arg key "$SSH_KEY" \
-                  --arg extra "$EXTRA" -r '
-                  def clean: rtrimstr(".");
-                  def short: split(".")[0];
-                  def identityBlock:
-                    if $key != "" then
-                      "  IdentityFile \($key)",
-                      "  IdentitiesOnly yes"
-                    else empty end;
-                  [.Self, (.Peer // {})[]] | .[] | select(. != null and .DNSName != null and .DNSName != "") |
-                    "Host \(.DNSName | short)",
-                    "  HostName \(.DNSName | clean)",
-                    identityBlock,
-                    (if $extra != "" then "  \($extra)" else "" end),
-                    "",
-                    "Host \(.DNSName | clean)",
-                    "  HostName \(.DNSName | clean)",
-                    identityBlock,
-                    (if $extra != "" then "  \($extra)" else "" end),
-                    ""
-                ' >> "$SSH_FILE" 2>/dev/null || true
-              fi
+              # One block per device, keyed by its short MagicDNS name. Offline
+              # peers are skipped — the timer picks them up when they return.
+              # Only Linux peers are kept: VS Code is told
+              # `remotePlatform = { "*" = "linux"; }` (iPhones have no SSH
+              # server; Windows hosts would be misdetected).
+              echo "$TS_STATUS" | ${pkgs.jq}/bin/jq \
+                --arg key "$SSH_KEY" \
+                --arg extra "$EXTRA" -r '
+                def clean: rtrimstr(".");
+                def short: split(".")[0];
+                def identityBlock:
+                  if $key != "" then
+                    "  IdentityFile \($key)",
+                    "  IdentitiesOnly yes"
+                  else empty end;
+                [.Self, (.Peer // {})[]] | .[] |
+                  select(. != null and .Online and .DNSName != null and .DNSName != "") |
+                  select((.OS // "") == "linux") |
+                  "Host \(.DNSName | short)",
+                  "  HostName \(.DNSName | clean)",
+                  identityBlock,
+                  (if $extra != "" then "  \($extra)" else "" end),
+                  ""
+              ' >> "$SSH_FILE"
 
               chmod 644 "$SSH_FILE"
             '';
+        };
+      };
+
+      # Refresh the generated host list without a reboot: new devices, and
+      # peers that were offline at boot, appear within one interval.
+      systemd.timers.tailscale-ssh-config = {
+        description = "Refresh the tailscale SSH host list";
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          Unit = "tailscale-ssh-config.service";
+          OnBootSec = "15min";
+          OnUnitActiveSec = "15min";
         };
       };
     })

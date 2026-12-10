@@ -36,6 +36,11 @@ in
   networking.hostName = "server";
   nixos-unified.sshTarget = "seanc@server";
 
+  # ── VS Code Remote server ────────────────────────────────────────────────
+  # Remote-SSH target (this host has no nix-ld): patch the downloaded server's
+  # Node binary instead of relying on the stub loader.
+  my.programs.vscode.server.enable = true;
+
   # ── State Version ────────────────────────────────────────────────────────
   # Must match the nixpkgs version this was first installed with
   system.stateVersion = "24.05";

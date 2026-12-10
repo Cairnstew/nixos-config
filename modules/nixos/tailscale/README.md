@@ -49,8 +49,14 @@ build time. Regenerate at any time with:
 systemctl start tailscale-ssh-config
 ```
 
-For every tailnet device the generator writes a short-alias and full-DNSName
-`Host` block:
+The unit waits (bounded) for the tailscaled API before generating, and a
+companion `tailscale-ssh-config.timer` re-runs it every 15 minutes — so a boot
+race, a device that comes online later, or a fresh tailnet node appears without
+a reboot. A failed `tailscale status` fails the unit instead of writing a
+header-only file.
+
+One short-alias `Host` block is written per **online Linux** device (offline
+peers, iOS and Windows nodes are skipped):
 
 ```ssh-config
 Host server

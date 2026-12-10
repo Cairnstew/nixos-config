@@ -490,6 +490,12 @@
   # download, in every project. See modules/nixos/nix-ld/README.md.
   my.system.nix-ld.enable = true;
 
+  # ── VS Code Remote server ────────────────────────────────────────────────
+  # Primary Remote-SSH target from the laptop. The module patches the
+  # dynamically linked Node the server downloads, so the install succeeds on
+  # NixOS instead of failing on the stub loader.
+  my.programs.vscode.server.enable = true;
+
   # ── Reverse Proxy ────────────────────────────────────────────────────────
   # Unified proxy module: services auto-register with my.services.proxy.upstreams.
   # Caddy serves the service dashboard at / and proxies subpaths to each backend.

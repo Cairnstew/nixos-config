@@ -17,6 +17,10 @@ Nix language support and Continue AI integration.
 | `my.programs.vscode.keybindings` | `[]` | Keybindings (`keybindings.json`); entries need `key` + `command` |
 | `my.programs.vscode.globalSnippets` | `{}` | Global user snippets |
 | `my.programs.vscode.languageSnippets` | `{}` | Per-language user snippets |
+| `my.programs.vscode.remote.enable` | `true` | Remote-SSH wiring: writable host file + tailnet import + connection settings |
+| `my.programs.vscode.remote.configFile` | `~/.ssh/config.d/vscode` | Mutable SSH config Remote-SSH reads and its wizard writes |
+| `my.programs.vscode.remote.connectTimeout` | `15` | `remote.SSH.connectTimeout` (seconds) |
+| `my.programs.vscode.remote.defaultExtensions` | `[nix-ide, direnv, python, jupyter]` | Extensions auto-installed on every remote |
 | `my.programs.vscode.mcp.enable` | `true` | Forward `programs.mcp.servers` into `mcp.json` |
 | `my.programs.vscode.continue.enable` | `false` | Enable Continue AI assistant |
 | `my.programs.vscode.continue.ollamaHost` | `http://127.0.0.1:11434` | Ollama API URL |
@@ -41,6 +45,28 @@ my.programs.vscode = {
   };
 };
 ```
+
+## Remote-SSH
+
+`~/.ssh/config` is a read-only Home Manager symlink, so Remote-SSH's
+"Add New SSH Host…" wizard cannot persist anything there. `remote.enable`
+(default `true`) points `remote.SSH.configFile` at a **mutable** user-owned file
+(`~/.ssh/config.d/vscode`) instead:
+
+- seeded once on activation with `Include <home>/.ssh/config.d/tailscale`, so the
+  tailnet hosts written by the NixOS `tailscale-ssh-config` unit appear in the
+  host picker;
+- never rewritten afterwards — hosts added by the wizard survive rebuilds;
+- also added to `~/.ssh/config` through `my.services.ssh.includes`, so terminal
+  `ssh` resolves wizard-added hosts too (`Include` inside the mutable file is
+  absolute because the extension resolves relative includes against the
+  including file while OpenSSH resolves them against `~/.ssh`).
+
+`remote.SSH.showLoginTerminal`, `enableAgentForwarding`, `connectTimeout` and a
+`remotePlatform = { "*" = "linux"; }` (all targets are Linux) are set from the
+`remote.*` options. The remote host needs `my.programs.vscode.server.enable =
+true` (`nixosModules.vscode-server`) or nix-ld for the server install to succeed
+on NixOS.
 
 ## Notes
 
