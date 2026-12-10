@@ -168,3 +168,16 @@ The tool matches runs by commit SHA, not "latest run on branch," to avoid pickin
   plain-shell fallback that worked immediately:
   `gh run watch <run-id> --exit-status` inside the checkout. The `ci-monitor`
   CLI (`ci-monitor list|watch|view`) is unaffected — it really does run in cwd.
+
+### 2026-12-10 — watching several runs for one push: zsh does not word-split `$IDS`
+
+- Lesson: the follow-up after a push is "watch all five runs", so this session
+  built `IDS=$(gh run list … | tr '\n' ' ')` and looped `for id in $IDS`. The
+  agent shell is zsh, which does **not** split unquoted parameters, so the loop
+  ran once with the whole list as one argument: `gh run watch` exited 1 and every
+  run stayed unwatched (`ci-monitoring.md:152`).
+- Fix: use `for id in ${=IDS}` (zsh), or pipe each ID into a
+  `while read -r id; do gh run watch --exit-status "$id"; done` loop, and check
+  the exit status per run. Re-running with `${=IDS}` watched all five to
+  `success` for the same push.
+
