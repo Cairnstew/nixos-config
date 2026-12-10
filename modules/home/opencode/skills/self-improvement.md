@@ -93,6 +93,14 @@ falls back to legacy `session`/`part` for pre-2026-11-02 rows. An empty
 `part`/`session_part` means "not flushed yet", not "no calls". If the report says
 `"available": false`, say the lens was unavailable — never infer zero.
 
+On a host without `python3` on PATH (this repo's laptop — the `lens` recipe at
+`justfile:31` shells out to it), `just lens` exits 127. Run the same queries with
+the `sqlite3` CLI against `~/.local/share/opencode/opencode.db` instead:
+`session_v2` for `cost`/`tokens_*`, and `session_message` joined with
+`json_each(data,'$.content')` (tool name at `$.name`, filtered on
+`$.type='tool'`) for call counts. `nix-shell -p python3 --run 'python3
+tools/session-stats.py'` is the alternative when the script itself is wanted.
+
 Honour the nullable options `selfImprove.efficiencyLensMinToolCalls` /
 `...MinCost` (default `null` = no gate) by reading
 `~/.config/opencode/self-improve.json`; below a set threshold, skip 5.2.
