@@ -739,3 +739,16 @@ the current mechanism.
   (`error: the string '…' is not allowed to refer to a store path`) — put the
   generated file in `.source` and reference it by its `/etc` path instead
   (`modules/nixos/helium/config.nix:142`).
+
+### 2026-12-11 — `theme-literals` scans comments, not just emitted config
+
+- Lesson: the "No hex literals" rule (`modules/AGENT.md:154`) was read as
+  applying to values written into config, so a new comment in
+  `modules/nixos/profiles/system/workstation.nix:141` said the NTP theme colour
+  was `#3e3e5f`. Smart CI's `theme-literals` suite failed
+  (`no-hex-literals-outside-theme-files`, `tests/theme-literals_test.nix:92`);
+  the scanner walks every `.nix` file under `modules/` and does not exclude
+  comments.
+- Fix: keep hex out of comments too — say "opaque dark theme colour" — or put
+  the literal in a `theme.nix`/`*/theming/` file. `just nixtest` runs the suite
+  locally and catches it before Smart CI.
