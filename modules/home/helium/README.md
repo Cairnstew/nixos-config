@@ -9,7 +9,7 @@ Two modules, by necessity:
 
 | Layer | Module | Owns |
 |---|---|---|
-| User | `modules/home/helium` | `enable`, `package`, `flags`, `defaultBrowser`, `profileDir`, `initialPrefs`, `initialBookmarks`, `newTabBackground`, `newTabShortcuts`, `widevine` |
+| User | `modules/home/helium` | `enable`, `package`, `flags`, `defaultBrowser`, `profileDir`, `initialPrefs`, `initialBookmarks`, `newTabShortcuts`, `theme`, `widevine` |
 | System | `modules/nixos/helium` | `policies`, `recommendedPolicies`, `extensions`, `homepage`, `defaultSearch`, `bookmarksBar`, `bookmarks`, `bookmarksFolder` |
 
 ## Options (home)
@@ -23,8 +23,9 @@ Two modules, by necessity:
 | `my.programs.helium.profileDir` | `${config.xdg.configHome}/net.imput.helium` | User-data directory the seeds write into |
 | `my.programs.helium.initialPrefs` | `{}` | Chromium prefs seeded into `Default/Preferences` (fresh profile only) |
 | `my.programs.helium.initialBookmarks` | `[]` | Bookmarks seeded into the bookmarks bar (fresh profile only) |
-| `my.programs.helium.newTabBackground` | `null` | Image written to `Default/background.jpg` on every activation |
 | `my.programs.helium.newTabShortcuts` | `[]` | New-tab shortcuts seeded into a fresh profile |
+| `my.programs.helium.theme.enable` | `true` | Generate the new-tab wallpaper from the system palette |
+| `my.programs.helium.theme.overrides` | `{}` | Per-app colour overrides (roles/slots) for the wallpaper |
 | `my.programs.helium.widevine.enable` | `false` | Link the Widevine CDM into the profile for DRM playback (Spotify Web, Netflix) |
 | `my.programs.helium.widevine.package` | `pkgs.widevine-cdm` | CDM package (unfree) |
 
@@ -125,13 +126,23 @@ See GOTCHAS.md.
 
 ## New-tab background and shortcuts
 
-`newTabBackground` writes an image to `<profileDir>/Default/background.jpg` on
-**every** activation and seeds `ntp.custom_background_local_to_device = true`
-into a fresh profile. The file is content-sniffed, so a transparent PNG works
-even though the name is `.jpg` — but the new-tab page still paints its own
-opaque theme colour behind the image (`#3e3e5f` here), so a transparent
-wallpaper shows that colour, not the desktop. To let the desktop show through,
-use a compositor opacity rule on the whole Helium window instead.
+`theme.nix` generates the new-tab wallpaper from the system theme: it writes a
+solid 2x2 PNG in the resolved palette's `background` role to
+`<profileDir>/Default/background.jpg` on **every** activation, and seeds
+`ntp.custom_background_local_to_device = true` into a fresh profile. Switching
+`my.theming.scheme` (or setting `my.programs.helium.theme.overrides`) therefore
+restyles the new-tab page; there is no image to maintain in the repo.
+
+The new-tab page paints its own opaque theme colour behind the image, so the
+wallpaper cannot be transparent to the desktop — matching it to the palette
+`background` is what keeps the page consistent with the rest of the theme. For
+the desktop to show through, use a compositor opacity rule on the whole Helium
+window instead.
+
+The generated PNG is a read-only internal option
+(`my.programs.helium.theme.backgroundImage`) and is content-sniffed, so the
+`.jpg` name does not force JPEG. Set `theme.enable = false` to leave the
+wallpaper to the user (Customize Chrome then owns it again).
 
 `newTabShortcuts` seeds `custom_links.list` together with
 `ntp.custom_links_visible` and `ntp.shortcuts_auto_removal_disabled` into a fresh
@@ -139,12 +150,12 @@ profile. These are personal data: never put a token-bearing URL in the repo (an
 `opencode.ai/console/wrk_…` link is the example to avoid). An existing profile
 keeps its own shortcut list.
 
-The workstation profile sets the transparent PNG and the four non-sensitive
-shortcuts (YouTube, GitHub, Wattpad, Spotify); the live opencode console
-shortcut is deliberately not copied because its URL carries a `wrk_` token.
-`initialPrefs` also seeds the live profile's Gmail `mailto` handler and light
-colour theme (`user_color_theme_id`); the Stylix `BrowserThemeColor` policy may
-take precedence over the latter.
+The workstation profile sets the four non-sensitive shortcuts (YouTube, GitHub,
+Wattpad, Spotify); the live opencode console shortcut is deliberately not copied
+because its URL carries a `wrk_` token. `initialPrefs` also seeds the live
+profile's Gmail `mailto` handler and light colour theme
+(`user_color_theme_id`); the Stylix `BrowserThemeColor` policy may take
+precedence over the latter.
 
 ## Appearance (UI-only) and extensions
 

@@ -26,10 +26,10 @@ let
   # files once the profile exists, so they are written exactly once, guarded by
   # a non-existence test — never overwritten on a later activation.
   #
-  # The new-tab options add their prefs to the same seed; the wallpaper file is
-  # the exception and is written on every activation (declarative ownership).
+  # The themed new-tab wallpaper is the exception: `theme.nix` writes it on
+  # every activation, so Nix owns it instead of Customize Chrome.
   newTabPrefs = lib.recursiveUpdate
-    (lib.optionalAttrs (cfg.newTabBackground != null) {
+    (lib.optionalAttrs cfg.theme.enable {
       ntp.custom_background_local_to_device = true;
     })
     (lib.optionalAttrs (cfg.newTabShortcuts != [ ]) {
@@ -51,7 +51,6 @@ let
   prefs = lib.recursiveUpdate cfg.initialPrefs newTabPrefs;
   seedPrefs = prefs != { };
   seedBookmarks = cfg.initialBookmarks != [ ];
-  backgroundSeed = cfg.newTabBackground != null;
 
   prefsFile = pkgs.writeText "helium-initial-preferences.json" (builtins.toJSON prefs);
   bookmarksFile = pkgs.writeText "helium-initial-bookmarks.json" (
@@ -77,14 +76,6 @@ let
         $DRY_RUN_CMD cp ${bookmarksFile} "$profile/Default/Bookmarks"
         $DRY_RUN_CMD chmod 0600 "$profile/Default/Bookmarks"
       fi
-    ''
-    + lib.optionalString backgroundSeed ''
-      if [ ! -d "$profile/Default" ]; then
-        $DRY_RUN_CMD mkdir -p "$profile/Default"
-        $DRY_RUN_CMD chmod 0700 "$profile" "$profile/Default"
-      fi
-      $DRY_RUN_CMD cp ${cfg.newTabBackground} "$profile/Default/background.jpg"
-      $DRY_RUN_CMD chmod 0600 "$profile/Default/background.jpg"
     '';
 
   # ── Widevine CDM ──────────────────────────────────────────────────────────
@@ -119,7 +110,7 @@ in
     xdg.mimeApps.defaultApplications =
       lib.mkIf cfg.defaultBrowser (lib.mapAttrs (_: lib.mkForce) browserHandlers);
 
-    home.activation.seedHeliumProfile = lib.mkIf (seedPrefs || seedBookmarks || backgroundSeed) (
+    home.activation.seedHeliumProfile = lib.mkIf (seedPrefs || seedBookmarks) (
       lib.hm.dag.entryAfter [ "writeBoundary" ] seedScript
     );
 

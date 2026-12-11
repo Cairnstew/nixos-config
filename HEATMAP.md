@@ -280,7 +280,8 @@ day-to-day use — each module's `options.nix` remains the exhaustive source.
 | `my.programs.helium.profileDir` | str | `''${config.xdg.configHome}/net.imput.helium` | Profile dir the per-user seeds write into |
 | `my.programs.helium.initialPrefs` | attrs | `{}` | Chromium prefs seeded into `Default/Preferences` — fresh profile only |
 | `my.programs.helium.initialBookmarks` | list of {name,url,children} | `[]` | Editable bookmarks seeded into the bar — fresh profile only |
-| `my.programs.helium.newTabBackground` | nullOr path | `null` | Image written to `Default/background.jpg` on every activation |
+| `my.programs.helium.theme.enable` | bool | `true` | Generate the new-tab wallpaper from the resolved palette's background role |
+| `my.programs.helium.theme.overrides` | attrs | `{}` | Per-app colour overrides used to derive the wallpaper colour |
 | `my.programs.helium.newTabShortcuts` | list of {title,url} | `[]` | New-tab shortcuts seeded into a fresh profile |
 | `my.programs.helium.widevine.enable` | bool | `false` | Link the unfree Widevine CDM into the profile so DRM sites (Spotify Web, Netflix) play |
 | `my.programs.helium.widevine.package` | package | `pkgs.widevine-cdm` | Widevine CDM package |

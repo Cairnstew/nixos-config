@@ -138,9 +138,9 @@ in
           };
           extensions.theme.id = "user_color_theme_id";
         };
-        # A transparent PNG: the NTP paints its own opaque dark theme colour
-        # behind the image, so this is as "transparent" as the wallpaper can get.
-        newTabBackground = lib.mkDefault ../../../home/helium/assets/transparent.png;
+        # The new-tab wallpaper needs no setting here: theme.nix generates it
+        # from the resolved palette, so it follows my.theming.scheme.
+        #
         # Personal shortcuts, minus the live opencode console entry (its URL
         # carries a wrk_ token that must not be committed).
         newTabShortcuts = lib.mkDefault [

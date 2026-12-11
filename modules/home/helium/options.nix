@@ -133,22 +133,6 @@ in
       '';
     };
 
-    newTabBackground = mkOption {
-      type = types.nullOr types.path;
-      default = null;
-      description = ''
-        Image written to `<profileDir>/Default/background.jpg` on **every**
-        activation, with `ntp.custom_background_local_to_device = true` seeded
-        into a fresh profile. The file is content-sniffed, so a transparent PNG
-        is accepted despite the `.jpg` name; the new-tab page still paints its
-        own opaque theme colour behind it, so a transparent image reveals that
-        colour rather than the desktop.
-
-        Setting this option makes Nix the owner of the wallpaper: a change made
-        in Customize Chrome is reverted on the next activation.
-      '';
-    };
-
     newTabShortcuts = mkOption {
       type = types.listOf (
         types.submodule {

@@ -9,8 +9,8 @@ let
   seedsProfile =
     cfg.initialPrefs != { }
     || cfg.initialBookmarks != [ ]
-    || cfg.newTabBackground != null
-    || cfg.newTabShortcuts != [ ];
+    || cfg.newTabShortcuts != [ ]
+    || cfg.theme.enable;
   widevineManifest = "${cfg.widevine.package}/share/google/chrome/WidevineCdm/manifest.json";
 in
 {
@@ -30,11 +30,20 @@ in
       }
       {
         assertion = seedsProfile == (config.home.activation ? seedHeliumProfile);
-        message = "my.programs.helium: the profile seed runs only when `initialPrefs`, `initialBookmarks`, `newTabBackground` or `newTabShortcuts` is set (an empty activation script would be dead weight).";
+        message = "my.programs.helium: the profile seed runs only when `initialPrefs`, `initialBookmarks`, `newTabShortcuts` or a themed new-tab wallpaper is set (an empty activation script would be dead weight).";
       }
       {
-        assertion = cfg.newTabBackground == null || builtins.pathExists cfg.newTabBackground;
-        message = "my.programs.helium.newTabBackground: the file does not exist.";
+        assertion =
+          builtins.match "#[0-9a-fA-F]{6}" cfg.theme.palette.background != null;
+        message = "my.programs.helium.theme.palette.background must be a 6-digit hex colour; the new-tab wallpaper generator expects one.";
+      }
+      {
+        assertion = !cfg.theme.enable || lib.isDerivation cfg.theme.backgroundImage;
+        message = "my.programs.helium.theme.enable: the new-tab wallpaper derivation was not generated.";
+      }
+      {
+        assertion = !cfg.theme.enable || (config.home.activation ? seedHeliumBackground);
+        message = "my.programs.helium.theme.enable: the new-tab wallpaper activation script was not registered.";
       }
       {
         assertion = lib.all (s: s.title != "" && s.url != "") cfg.newTabShortcuts;
