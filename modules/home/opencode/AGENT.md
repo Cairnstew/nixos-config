@@ -458,3 +458,18 @@ now, never aspirational. Record each applied change in the RUN LOG below.
   `ls modules/home/opencode/` as the source of truth for what the module ships,
   and update the tree/table in the same commit that adds a file or skill — the
   map is documentation, not a manifest.
+
+### 2026-12-11 — a repo skill needs a config.nix line; `skills/*.md` is not discovered
+- Lesson: adding `skills/helium-browser.md` was not enough — the repo's
+  `skills/` directory is plain files, and opencode only receives what
+  `config.nix` maps into `my.programs.opencode.skills`. The module's
+  "Adding New Skills" section shows the option but a repo author can reasonably
+  assume the directory is scanned; it is not. This run added the file and then
+  had to add `skills.helium-browser = builtins.readFile
+  ./skills/helium-browser.md;` at `modules/home/opencode/config.nix:568`.
+- Fix: when adding a repo skill, (1) write `skills/<name>.md` with the YAML
+  frontmatter, (2) add the `skills.<name>` line to the defaults in
+  `config.nix`, and (3) update the Available Skills table here and the Default
+  Skills table in `README.md` (documentation only, still worth keeping in
+  sync). Verify with `nix eval` on `my.programs.opencode.skills.<name>` or by
+  checking the rendered `~/.config/opencode/skills/<name>/SKILL.md`.
