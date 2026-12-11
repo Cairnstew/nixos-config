@@ -752,3 +752,18 @@ the current mechanism.
 - Fix: keep hex out of comments too — say "opaque dark theme colour" — or put
   the literal in a `theme.nix`/`*/theming/` file. `just nixtest` runs the suite
   locally and catches it before Smart CI.
+
+### 2026-12-11 — `mkAppTheme` extraOptions must be the function form for palette-derived values
+
+- Lesson: the §2.2 sketch (`modules/AGENT.md:137`) shows only
+  `extraOptions = { … };` (an attrset), so a new `theme.nix` computed a
+  palette-derived value in the outer `let` from `cfg.theme.palette` — but
+  `palette` is an option *inside* the submodule `mkAppTheme` declares, not
+  available where the option is defined. The supported shape is documented only
+  in the toolkit comment (`lib/theme.nix:34`): `extraOptions` may be a function
+  `{ config }: attrs` whose `config` is the submodule config.
+- Fix: to derive anything from the resolved palette (this run: Helium's
+  `theme.backgroundImage` wallpaper PNG at
+  `modules/home/helium/theme.nix:29`), pass
+  `extraOptions = { config, ... }: { <option>.default = f config.palette.<role>; }`.
+  Read `lib/theme.nix:32-36` before adding app-specific theme options.
