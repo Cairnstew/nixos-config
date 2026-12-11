@@ -1,0 +1,87 @@
+---
+name: helium-browser
+description: "Use when inspecting, digesting or driving the live Helium browser — listing every open window/tab, summarising what is on screen, navigating, clicking, or opening new pages through the chrome-devtools MCP tools."
+---
+
+# Helium browser automation (CDP MCP)
+
+> Skill for viewing and controlling the running Helium browser via the
+> `chrome-devtools-mcp` server registered as `helium`.
+
+## Availability
+
+The `helium` MCP server is registered only when
+`my.programs.helium.remoteDebugging.enable = true` (the workstation profile sets
+it). It needs Helium to have been **started with the CDP flag**: the flag is
+baked into the wrapper, so restart Helium after enabling it. The server wrapper
+(`helium-cdp-mcp`) resolves the ephemeral port from
+`~/.config/net.imput.helium/DevToolsActivePort`; a fixed
+`remoteDebugging.port` also works.
+
+If the tools are missing, the browser is either running from before the flag was
+enabled or `my.programs.helium.remoteDebugging.enable` is off. Restart Helium and
+reload the opencode session (the MCP process connects to the port at startup).
+
+## Tools
+
+opencode prefixes MCP tool names with the server: `helium_list_pages`,
+`helium_take_snapshot`, … (the underlying names below).
+
+| Need | Tool |
+|---|---|
+| What is open (every page/window, incl. ones you did not create) | `list_pages` |
+| Switch to a page / bring its window forward | `select_page` (`pageId`, `bringToFront`) |
+| Digest a page (preferred over screenshots) | `take_snapshot` (accessibility tree) |
+| Screenshot (visual check) | `take_screenshot` |
+| Console / network | `list_console_messages`, `list_network_requests`, `get_network_request` |
+| Navigate | `navigate_page` (`url`, `back`, `forward`, `reload`) |
+| Act | `click`, `fill`, `fill_form`, `press_key`, `hover`, `select_option`, uploads, dialogs |
+| Arbitrary JS (JSON-serialisable result) | `evaluate_script` |
+| New tab | `new_page` — opens a **tab in the current window** |
+| Close | `close_page` (the last page cannot be closed) |
+| Performance / audits | `performance_start_trace`/`performance_stop_trace`, `lighthouse_audit` |
+| Watch the window over time | `screencast_start` (`browserWindow: true` needs Chromium 159+) |
+
+## Digest workflow
+
+When asked "what's open / what am I looking at":
+
+1. `list_pages` — page ids, titles, URLs, and which is selected.
+2. For each page that matters: `select_page` then `take_snapshot`; add
+   `list_console_messages` when the question is about errors.
+3. Report a compact table: page id, title, URL, a one-line summary of the
+   accessibility tree (main heading/landmarks), and console error count. Do not
+   dump whole snapshots unless asked.
+
+`take_snapshot` is cheaper and more reliable than a screenshot and is the
+default for understanding. Use screenshots only when layout/appearance matters.
+
+## Windows vs tabs
+
+- `list_pages` enumerates pages across **all windows** (verified against Helium
+  0.23.1.1 / Chromium 159).
+- `new_page` opens a tab in the **existing** window, not a new OS window.
+- There is no MCP tool for OS-window creation, bounds or focus. For a genuine
+  new window use either:
+  - `Target.createTarget {newWindow: true}` over CDP on the same port
+    (`DevToolsActivePort`), or
+  - launch `helium --new-window <url>` through the Nix wrapper (no target for
+    headless probes — the wrapper injects a stray argv entry, see GOTCHAS).
+- Window geometry (move/resize/focus) is CDP-only:
+  `Browser.getWindowForTarget`, `Browser.setWindowBounds`, `Target.activateTarget`.
+
+## Safety and limits
+
+- This is the **live, signed-in profile**: the MCP can read cookies/session
+  content and act on real accounts. Prefer read-only inspection unless the user
+  asked for an action, and confirm before destructive or purchase/account
+  actions.
+- The debugging port is unauthenticated on `127.0.0.1`; any local process can
+  control the browser while Helium runs. Do not widen the port or expose it.
+- `chrome://` WebUIs (settings, policy, NTP internals) are partially restricted
+  over CDP; use the `helium://` pages in the UI when a tool returns nothing.
+- DRM/Widevine pages may block screenshots or DOM capture; audio/video playback
+  is not scriptable beyond normal page actions.
+- The server is pinned to `chrome-devtools-mcp@1.16.0` in
+  `helium-cdp-mcp`; do not float `@latest` — tool names/schemas change between
+  versions.

@@ -21,6 +21,22 @@ in
         message = "my.programs.helium.flags requires a package exposing `.override { flags = …; }` (the default Helium derivation does).";
       }
       {
+        assertion =
+          !cfg.remoteDebugging.enable
+          || lib.any (f: lib.hasPrefix "--remote-debugging-port=" f) cfg.runtimeFlags;
+        message = "my.programs.helium.remoteDebugging.enable: the CDP port flag was not added to runtimeFlags.";
+      }
+      {
+        assertion = !cfg.remoteDebugging.enable || cfg.remoteDebugging.mcpPackage != null;
+        message = "my.programs.helium.remoteDebugging.enable: the MCP wrapper package was not built.";
+      }
+      {
+        assertion =
+          cfg.remoteDebugging.mcpPackage == null
+          || lib.isDerivation cfg.remoteDebugging.mcpPackage;
+        message = "my.programs.helium.remoteDebugging.mcpPackage must be a derivation when set.";
+      }
+      {
         assertion = lib.getName cfg.package == "helium";
         message = "my.programs.helium.package must be a Helium derivation (pname 'helium').";
       }

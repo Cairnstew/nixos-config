@@ -268,6 +268,8 @@ day-to-day use — each module's `options.nix` remains the exhaustive source.
 | `my.programs.firefox.enable` | bool | `false` | Firefox browser |
 | `my.programs.helium.enable` | bool | `false` | Helium browser (Chromium/ungoogled; package pinned by the auto-bumped `helium` flake input) |
 | `my.programs.helium.flags` | list[str] | `[]` | Command-line flags baked into the Helium wrapper |
+| `my.programs.helium.remoteDebugging.enable` | bool | `false` | Add `--remote-debugging-port` so DevTools/MCP can control the live browser |
+| `my.programs.helium.remoteDebugging.port` | port | `0` | Fixed CDP port; `0` = ephemeral, discovered from `DevToolsActivePort` |
 | `my.programs.helium.policies` | attrs | `{}` | Locked Chrome Enterprise policies → `/etc/chromium/policies/managed/helium.json` |
 | `my.programs.helium.recommendedPolicies` | attrs | `{}` | Overridable policy defaults → `/etc/chromium/policies/recommended/helium.json` |
 | `my.programs.helium.extensions` | list[str] | `[]` | Chrome Web Store IDs force-installed via `ExtensionSettings` (no-op in Helium) |

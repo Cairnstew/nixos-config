@@ -25,6 +25,8 @@ Two modules, by necessity:
 | `my.programs.helium.initialBookmarks` | `[]` | Bookmarks seeded into the bookmarks bar (fresh profile only) |
 | `my.programs.helium.applyToExistingProfile` | `false` | Merge the prefs into an existing profile on every activation (config wins, skipped while Helium runs) |
 | `my.programs.helium.newTabShortcuts` | `[]` | New-tab shortcuts seeded into a fresh profile |
+| `my.programs.helium.remoteDebugging.enable` | `false` | Add the Chrome DevTools Protocol port (automation / MCP / DevTools attach) |
+| `my.programs.helium.remoteDebugging.port` | `0` | Fixed CDP port; `0` = ephemeral, discovered from `DevToolsActivePort` |
 | `my.programs.helium.theme.enable` | `true` | Generate the new-tab wallpaper from the system palette |
 | `my.programs.helium.theme.overrides` | `{}` | Per-app colour overrides (roles/slots) for the wallpaper |
 | `my.programs.helium.widevine.enable` | `false` | Link the Widevine CDM into the profile for DRM playback (Spotify Web, Netflix) |
@@ -178,6 +180,40 @@ copied because its URL carries a `wrk_` token. `initialPrefs` also seeds the liv
 profile's Gmail `mailto` handler and light colour theme
 (`user_color_theme_id`); the Stylix `BrowserThemeColor` policy may take
 precedence over the latter.
+
+## Automation (CDP / MCP)
+
+`remoteDebugging.enable` bakes `--remote-debugging-port` into the wrapper, which
+is the switch every browser-automation tool needs: DevTools attach, Playwright,
+Puppeteer, and MCP servers. It is **off by default** and inherited by the
+workstation profile.
+
+- `remoteDebugging.port = 0` (default) asks Chromium for an ephemeral port and
+  writes it to `<profileDir>/DevToolsActivePort`. The module builds
+  `helium-cdp-mcp`, a wrapper that waits for that file and execs
+  `chrome-devtools-mcp@1.16.0` with `--browserUrl http://127.0.0.1:<port>`
+  (usage statistics and CrUX lookups disabled; `npx` fetches the pinned package
+  on first start). Set a fixed port when another tool needs a known endpoint.
+- With `my.programs.opencode` enabled and the port on, the wrapper is
+  registered automatically as the `helium` MCP server; the tools appear as
+  `helium_list_pages`, `helium_take_snapshot`, … The `helium-browser` skill
+  documents the digest/navigation workflow.
+- **The flag only takes effect on the next Helium start.** Enabling it does not
+  attach to an already-running browser, and restarting Helium invalidates a
+  running MCP connection (reload the opencode session).
+- **Security:** the port is unauthenticated on `127.0.0.1`; any local process
+  can read session data and drive the browser while it is open. Keep the option
+  off on shared machines, do not widen the listening address, and prefer a
+  separate profile for untrusted automation. It grants the same power as
+  DevTools itself, including cookie/session access.
+
+Verified against Helium 0.23.1.1 (Chromium 159): `chrome-devtools-mcp` 1.16.0
+attaches over `--browserUrl`, `list_pages` enumerates windows created outside
+the MCP session, `take_snapshot` digests them, and `new_page` opens a tab in the
+current window (OS-window creation is CDP `Target.createTarget {newWindow:true}`
+or `helium --new-window <url>`). Playwright MCP also attaches via
+`--cdp-endpoint`, but only sees the page it created, so it is not the
+window-enumeration choice.
 
 ## Appearance (UI-only) and extensions
 

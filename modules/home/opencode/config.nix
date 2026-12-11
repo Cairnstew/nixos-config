@@ -565,6 +565,7 @@ in
         skills.module-extraction = builtins.readFile ./skills/module-extraction.md;
         skills.subagent-decomposition = builtins.readFile ./skills/subagent-decomposition.md;
         skills.self-improvement = builtins.readFile ./skills/self-improvement.md;
+        skills.helium-browser = builtins.readFile ./skills/helium-browser.md;
         commands = {
           refactor-python = ./commands/refactor-python.md;
           nix-map = ./commands/nix-map.md;
@@ -618,6 +619,16 @@ in
           enabled = true;
           type = "local";
           command = [ "npx" "-y" "@praeses/steam-mcp" ];
+          timeout = 120000;
+        };
+        # Helium browser automation over CDP. The wrapper (built by the helium
+        # home module) resolves the DevTools port — fixed, or the ephemeral one
+        # in DevToolsActivePort — and execs chrome-devtools-mcp. It exists only
+        # when my.programs.helium.remoteDebugging.enable is on.
+        mcp.helium = lib.mkIf (config.my.programs.helium.remoteDebugging.mcpPackage != null) {
+          enabled = true;
+          type = "local";
+          command = [ "${config.my.programs.helium.remoteDebugging.mcpPackage}/bin/helium-cdp-mcp" ];
           timeout = 120000;
         };
         # Official GitHub MCP server (github/github-mcp-server, Go binary).

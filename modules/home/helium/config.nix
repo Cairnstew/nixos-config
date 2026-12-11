@@ -9,7 +9,41 @@ let
   # than a config file. A custom package without the argument is caught by an
   # assertion in tests.nix.
   package =
-    if cfg.flags == [ ] then cfg.package else cfg.package.override { flags = cfg.flags; };
+    if cfg.runtimeFlags == [ ] then
+      cfg.package
+    else
+      cfg.package.override { flags = cfg.runtimeFlags; };
+
+  # MCP bridge: resolve the CDP port (fixed, or the ephemeral one Chromium
+  # writes to DevToolsActivePort) and hand it to chrome-devtools-mcp. The
+  # version is pinned deliberately; bump it with the tool's changelog.
+  cdpMcp =
+    pkgs.writeShellApplication {
+      name = "helium-cdp-mcp";
+      runtimeInputs = [ pkgs.nodejs pkgs.coreutils ];
+      text = ''
+        profile=${lib.escapeShellArg cfg.profileDir}
+        port=${toString cfg.remoteDebugging.port}
+        if [ "$port" = "0" ]; then
+          port=""
+          for _ in $(seq 1 100); do
+            if [ -r "$profile/DevToolsActivePort" ]; then
+              IFS= read -r port < "$profile/DevToolsActivePort"
+              break
+            fi
+            sleep 0.2
+          done
+          if [ -z "$port" ]; then
+            echo "helium-cdp-mcp: no DevToolsActivePort under $profile" >&2
+            echo "helium-cdp-mcp: start Helium with my.programs.helium.remoteDebugging.enable" >&2
+            exit 1
+          fi
+        fi
+        exec npx -y chrome-devtools-mcp@1.16.0 \
+          --browserUrl "http://127.0.0.1:$port" \
+          --no-usage-statistics --no-performance-crux "$@"
+      '';
+    };
 
   browserHandlers = {
     "text/html" = "helium.desktop";
@@ -195,7 +229,11 @@ let
 in
 {
   config = lib.mkIf cfg.enable {
-    home.packages = [ package ];
+    home.packages = [ package ] ++ lib.optional cfg.remoteDebugging.enable cdpMcp;
+
+    # Exposed for the opencode MCP registration; null when the port is off.
+    my.programs.helium.remoteDebugging.mcpPackage =
+      lib.mkIf cfg.remoteDebugging.enable cdpMcp;
 
     # modules/home/user-defaults.nix assigns these keys unconditionally from
     # `flake.config.defaults.browser`, so an opt-in override has to be mkForce'd.

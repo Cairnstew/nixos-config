@@ -101,6 +101,12 @@ in
         # profile); without one Helium falls back to its built-in basic store,
         # so the flag is inert but harmless on the Hyprland hosts.
         flags = lib.mkDefault [ "--password-store=gnome-libsecret" ];
+        # Expose the Chrome DevTools Protocol port so the opencode `helium` MCP
+        # can enumerate and drive every live window. Port 0 = ephemeral; the
+        # MCP wrapper reads it from <profileDir>/DevToolsActivePort. Any local
+        # process can control the browser while this is on, and the flag only
+        # takes effect on the next Helium start.
+        remoteDebugging.enable = lib.mkDefault true;
         # Manual UI choices from the live desktop profile. The profile seed
         # writes them on a fresh profile; `applyToExistingProfile` re-asserts
         # them (config wins) on every activation while Helium is closed, so a

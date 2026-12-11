@@ -3267,3 +3267,19 @@ Symptom: `my.programs.helium.initialPrefs.profile.name` / `profile.avatar_index`
 Cause (verified by copying a live profile, setting `Local State` `info_cache.Default.name = "LOCALSTATE-NAME"` + `avatar_icon = chrome://theme/IDR_PROFILE_AVATAR_7` and `Default/Preferences.profile.name = "PREFS-NAME"`, then launching Helium 0.22.7.1 headless and reading both files back): after exit `Local State` still held `LOCALSTATE-NAME` and Preferences still held `PREFS-NAME` untouched. `profile.*` in Preferences is only the first-run default; ProfileAttributesStorage owns `Local State.profile.info_cache.<profile>.{name,avatar_icon}` once the profile exists.
 
 Fix: to manage identity on an existing profile, merge those two `Local State` keys (avatar as `chrome://theme/IDR_PROFILE_AVATAR_<index>`, clear `is_using_default_name` / `is_using_default_avatar`) as well as the Preferences seed — `my.programs.helium.applyToExistingProfile` does both, only while Helium is closed, because Chromium rewrites both files on exit.
+
+---
+
+**Helium CDP: the debugging port is launch-time-only, ephemeral ports are discovered from `DevToolsActivePort`, and the two big MCP servers disagree about what a "window" is (2026-12-11, desktop)**
+
+Symptom/need: an MCP or DevTools client cannot attach to the running Helium, or attaches but shows only one page; `Target.createTarget {newWindow:true}` works while an MCP's "new tab" does not create a window.
+
+Findings, verified against Helium 0.23.1.1 / Chromium 159.0.8154.58 (CDP 1.3):
+- `--remote-debugging-port` must be present **at launch**; there is no way to enable it on a running instance. The Nix module flag therefore only takes effect on the next Helium start.
+- With `--remote-debugging-port=0`, Chromium writes `<user-data-dir>/DevToolsActivePort` (line 1 = port, line 2 = `/devtools/browser/<uuid>`); with a fixed port the file is **not** written. Helium accepts remote debugging on its own default profile directory without an explicit `--user-data-dir` (unlike upstream Chrome 136+'s restriction, tested via `HOME=/tmp/…`).
+- `chrome-devtools-mcp` 1.16.0 (`--browserUrl http://127.0.0.1:<port>`) lists **all** page targets, including a window created by raw CDP before the server started; `take_snapshot` digests it. Its `new_page` opens a **tab in the current window** (windowId unchanged).
+- `playwright-mcp` 0.0.83 (`--cdp-endpoint http://127.0.0.1:<port>`) only knows the page it attached to/created: a CDP-created window is absent from `browser_tabs list` (`select 1` → `Tab 1 not found`), while its `browser_tabs new` **does** create a new OS window (new windowId).
+- OS-window control is CDP-only: `Target.createTarget {newWindow:true}`, `Browser.getWindowForTarget`, `Browser.getWindowBounds`/`setWindowBounds` (a maximized window reports `windowState: maximized` and ignores size changes until restored), `Target.activateTarget`, `Target.closeTarget`.
+- The pinned Nix wrapper injects a literal `${NIXOS_OZONE_WL:+…}` argv entry, so a helper that *launches* Helium with a target/headless flags must use the unwrapped `…/opt/helium/helium` binary (see the wrapper entry above).
+
+Nixified as `my.programs.helium.remoteDebugging.enable`/`.port` (port 0 = ephemeral) plus `helium-cdp-mcp`, a wrapper that waits for `DevToolsActivePort` and execs `chrome-devtools-mcp@1.16.0` with `--browserUrl` and `--no-usage-statistics --no-performance-crux`; `modules/home/opencode` registers it as the `helium` MCP server when the option is on. Playwright MCP was rejected for window enumeration because of the blind spot above.

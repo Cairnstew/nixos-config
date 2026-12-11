@@ -13,6 +13,7 @@
 let
   inherit (lib) literalExpression mkEnableOption mkOption types;
   system = pkgs.stdenv.hostPlatform.system;
+  cfg = config.my.programs.helium;
 
   # Shared with modules/nixos/helium so both bookmark channels take one shape.
   bookmarks = import ../../nixos/helium/bookmarks.nix { inherit lib; };
@@ -49,6 +50,53 @@ in
         the desktop keyring; needs `services.gnome.gnome-keyring`),
         `--enable-features=TouchpadOverscrollHistoryNavigation`.
       '';
+    };
+
+    runtimeFlags = mkOption {
+      type = types.listOf types.str;
+      readOnly = true;
+      internal = true;
+      description = ''
+        The flags actually baked into the wrapper: {option}`flags` plus the
+        Chrome DevTools Protocol port when
+        {option}`remoteDebugging.enable` is set.
+      '';
+      default =
+        cfg.flags
+        ++ lib.optional cfg.remoteDebugging.enable
+          "--remote-debugging-port=${toString cfg.remoteDebugging.port}";
+    };
+
+    remoteDebugging = {
+      enable = mkEnableOption ''
+        the Chrome DevTools Protocol port (browser automation, MCP servers,
+        DevTools attach)
+      '';
+
+      port = mkOption {
+        type = types.port;
+        default = 0;
+        description = ''
+          Port for `--remote-debugging-port`. `0` (the default) asks Chromium
+          for an ephemeral port and writes it to
+          `<profileDir>/DevToolsActivePort`, which
+          {option}`remoteDebugging.mcpPackage` reads; set a fixed port only when
+          another tool needs a known endpoint.
+        '';
+      };
+
+      mcpPackage = mkOption {
+        type = types.nullOr types.package;
+        default = null;
+        internal = true;
+        description = ''
+          Wrapper that resolves the CDP port (fixed or from
+          `DevToolsActivePort`) and execs `chrome-devtools-mcp` with
+          `--browserUrl`. Set by {file}`config.nix` when
+          {option}`remoteDebugging.enable` is on; registered as an opencode MCP
+          server by `modules/home/opencode`.
+        '';
+      };
     };
 
     defaultBrowser = mkOption {

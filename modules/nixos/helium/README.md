@@ -105,6 +105,9 @@ that file).
   --remote-debugging-port=…` and read the bookmark model from a throwaway
   unpacked extension (`chrome.bookmarks.getTree()`). Managed entries report
   `"unmodifiable": "managed"`; verified against Helium 0.22.7.1 / Chromium 158.
+  For live automation the home module's
+  `my.programs.helium.remoteDebugging.enable` adds the port to every launch and
+  registers the `helium` MCP server; see `modules/home/helium/README.md`.
 
 ## What is *not* configurable here
 
