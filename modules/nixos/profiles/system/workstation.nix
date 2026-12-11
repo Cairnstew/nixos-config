@@ -138,8 +138,8 @@ in
           };
           extensions.theme.id = "user_color_theme_id";
         };
-        # A transparent PNG: the NTP paints its own #3e3e5f theme colour behind
-        # the image, so this is as "transparent" as the wallpaper can get.
+        # A transparent PNG: the NTP paints its own opaque dark theme colour
+        # behind the image, so this is as "transparent" as the wallpaper can get.
         newTabBackground = lib.mkDefault ../../../home/helium/assets/transparent.png;
         # Personal shortcuts, minus the live opencode console entry (its URL
         # carries a wrk_ token that must not be committed).
