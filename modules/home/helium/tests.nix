@@ -6,7 +6,11 @@ let
   cfg = config.my.programs.helium;
 
   bookmarksLib = import ../../nixos/helium/bookmarks.nix { inherit lib; };
-  seedsProfile = cfg.initialPrefs != { } || cfg.initialBookmarks != [ ];
+  seedsProfile =
+    cfg.initialPrefs != { }
+    || cfg.initialBookmarks != [ ]
+    || cfg.newTabBackground != null
+    || cfg.newTabShortcuts != [ ];
   widevineManifest = "${cfg.widevine.package}/share/google/chrome/WidevineCdm/manifest.json";
 in
 {
@@ -26,7 +30,15 @@ in
       }
       {
         assertion = seedsProfile == (config.home.activation ? seedHeliumProfile);
-        message = "my.programs.helium: the profile seed runs only when `initialPrefs` or `initialBookmarks` is set (an empty activation script would be dead weight).";
+        message = "my.programs.helium: the profile seed runs only when `initialPrefs`, `initialBookmarks`, `newTabBackground` or `newTabShortcuts` is set (an empty activation script would be dead weight).";
+      }
+      {
+        assertion = cfg.newTabBackground == null || builtins.pathExists cfg.newTabBackground;
+        message = "my.programs.helium.newTabBackground: the file does not exist.";
+      }
+      {
+        assertion = lib.all (s: s.title != "" && s.url != "") cfg.newTabShortcuts;
+        message = "my.programs.helium.newTabShortcuts: every entry needs a non-empty `title` and `url`.";
       }
       {
         assertion =

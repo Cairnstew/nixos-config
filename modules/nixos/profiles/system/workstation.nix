@@ -113,7 +113,42 @@ in
             centered_location_bar = true;
             minimal_location_bar = true;
           };
+          # Gmail as the mailto handler, captured from the live profile.
+          custom_handlers = {
+            enabled = true;
+            ignored_protocol_handlers = [ ];
+            registered_protocol_handlers = [
+              {
+                default = true;
+                is_allowed_in_incognito = false;
+                is_confirmed = true;
+                last_modified = "13441418343769162";
+                protocol = "mailto";
+                security_level = 0;
+                url = "https://mail.google.com/mail/?extsrc=mailto&url=%s";
+              }
+            ];
+          };
+          # Custom light colour theme (`user_color_theme_id`) from the live
+          # profile; the Stylix BrowserThemeColor policy may take precedence.
+          browser.theme = {
+            color_scheme2 = 0;
+            color_variant2 = 1;
+            user_color2 = -3355444;
+          };
+          extensions.theme.id = "user_color_theme_id";
         };
+        # A transparent PNG: the NTP paints its own #3e3e5f theme colour behind
+        # the image, so this is as "transparent" as the wallpaper can get.
+        newTabBackground = lib.mkDefault ../../../home/helium/assets/transparent.png;
+        # Personal shortcuts, minus the live opencode console entry (its URL
+        # carries a wrk_ token that must not be committed).
+        newTabShortcuts = lib.mkDefault [
+          { title = "YouTube"; url = "https://www.youtube.com/"; }
+          { title = "Nixos-config"; url = "https://github.com/Cairnstew/nixos-config"; }
+          { title = "Wattpad"; url = "https://www.wattpad.com/home"; }
+          { title = "Spotify"; url = "https://open.spotify.com/"; }
+        ];
         # Spotify Web / Netflix need the Widevine CDM, which Helium does not
         # ship. The module links the unfree package into the profile and writes
         # Chromium's component hint; restart Helium after the first activation.

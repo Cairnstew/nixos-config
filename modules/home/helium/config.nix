@@ -25,10 +25,35 @@ let
   # editable bookmarks is the profile directory itself. Chromium owns those
   # files once the profile exists, so they are written exactly once, guarded by
   # a non-existence test — never overwritten on a later activation.
-  seedPrefs = cfg.initialPrefs != { };
-  seedBookmarks = cfg.initialBookmarks != [ ];
+  #
+  # The new-tab options add their prefs to the same seed; the wallpaper file is
+  # the exception and is written on every activation (declarative ownership).
+  newTabPrefs = lib.recursiveUpdate
+    (lib.optionalAttrs (cfg.newTabBackground != null) {
+      ntp.custom_background_local_to_device = true;
+    })
+    (lib.optionalAttrs (cfg.newTabShortcuts != [ ]) {
+      custom_links = {
+        initialized = true;
+        list = map
+          (s: {
+            isMostVisited = false;
+            inherit (s) title url;
+          })
+          cfg.newTabShortcuts;
+      };
+      ntp = {
+        custom_links_visible = true;
+        shortcuts_auto_removal_disabled = true;
+      };
+    });
 
-  prefsFile = pkgs.writeText "helium-initial-preferences.json" (builtins.toJSON cfg.initialPrefs);
+  prefs = lib.recursiveUpdate cfg.initialPrefs newTabPrefs;
+  seedPrefs = prefs != { };
+  seedBookmarks = cfg.initialBookmarks != [ ];
+  backgroundSeed = cfg.newTabBackground != null;
+
+  prefsFile = pkgs.writeText "helium-initial-preferences.json" (builtins.toJSON prefs);
   bookmarksFile = pkgs.writeText "helium-initial-bookmarks.json" (
     builtins.toJSON (bookmarksLib.toProfileJson cfg.initialBookmarks)
   );
@@ -52,6 +77,14 @@ let
         $DRY_RUN_CMD cp ${bookmarksFile} "$profile/Default/Bookmarks"
         $DRY_RUN_CMD chmod 0600 "$profile/Default/Bookmarks"
       fi
+    ''
+    + lib.optionalString backgroundSeed ''
+      if [ ! -d "$profile/Default" ]; then
+        $DRY_RUN_CMD mkdir -p "$profile/Default"
+        $DRY_RUN_CMD chmod 0700 "$profile" "$profile/Default"
+      fi
+      $DRY_RUN_CMD cp ${cfg.newTabBackground} "$profile/Default/background.jpg"
+      $DRY_RUN_CMD chmod 0600 "$profile/Default/background.jpg"
     '';
 
   # ── Widevine CDM ──────────────────────────────────────────────────────────
@@ -86,7 +119,7 @@ in
     xdg.mimeApps.defaultApplications =
       lib.mkIf cfg.defaultBrowser (lib.mapAttrs (_: lib.mkForce) browserHandlers);
 
-    home.activation.seedHeliumProfile = lib.mkIf (seedPrefs || seedBookmarks) (
+    home.activation.seedHeliumProfile = lib.mkIf (seedPrefs || seedBookmarks || backgroundSeed) (
       lib.hm.dag.entryAfter [ "writeBoundary" ] seedScript
     );
 

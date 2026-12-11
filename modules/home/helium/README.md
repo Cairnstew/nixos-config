@@ -9,7 +9,7 @@ Two modules, by necessity:
 
 | Layer | Module | Owns |
 |---|---|---|
-| User | `modules/home/helium` | `enable`, `package`, `flags`, `defaultBrowser`, `profileDir`, `initialPrefs`, `initialBookmarks`, `widevine` |
+| User | `modules/home/helium` | `enable`, `package`, `flags`, `defaultBrowser`, `profileDir`, `initialPrefs`, `initialBookmarks`, `newTabBackground`, `newTabShortcuts`, `widevine` |
 | System | `modules/nixos/helium` | `policies`, `recommendedPolicies`, `extensions`, `homepage`, `defaultSearch`, `bookmarksBar`, `bookmarks`, `bookmarksFolder` |
 
 ## Options (home)
@@ -23,6 +23,8 @@ Two modules, by necessity:
 | `my.programs.helium.profileDir` | `${config.xdg.configHome}/net.imput.helium` | User-data directory the seeds write into |
 | `my.programs.helium.initialPrefs` | `{}` | Chromium prefs seeded into `Default/Preferences` (fresh profile only) |
 | `my.programs.helium.initialBookmarks` | `[]` | Bookmarks seeded into the bookmarks bar (fresh profile only) |
+| `my.programs.helium.newTabBackground` | `null` | Image written to `Default/background.jpg` on every activation |
+| `my.programs.helium.newTabShortcuts` | `[]` | New-tab shortcuts seeded into a fresh profile |
 | `my.programs.helium.widevine.enable` | `false` | Link the Widevine CDM into the profile for DRM playback (Spotify Web, Netflix) |
 | `my.programs.helium.widevine.package` | `pkgs.widevine-cdm` | CDM package (unfree) |
 
@@ -120,6 +122,29 @@ The workstation profile enables this already (`my.programs.helium.widevine.enabl
 Do not judge support from a headless or `file://` probe: Helium and nixpkgs
 Chromium both report `NotSupportedError` there even when headful playback works.
 See GOTCHAS.md.
+
+## New-tab background and shortcuts
+
+`newTabBackground` writes an image to `<profileDir>/Default/background.jpg` on
+**every** activation and seeds `ntp.custom_background_local_to_device = true`
+into a fresh profile. The file is content-sniffed, so a transparent PNG works
+even though the name is `.jpg` — but the new-tab page still paints its own
+opaque theme colour behind the image (`#3e3e5f` here), so a transparent
+wallpaper shows that colour, not the desktop. To let the desktop show through,
+use a compositor opacity rule on the whole Helium window instead.
+
+`newTabShortcuts` seeds `custom_links.list` together with
+`ntp.custom_links_visible` and `ntp.shortcuts_auto_removal_disabled` into a fresh
+profile. These are personal data: never put a token-bearing URL in the repo (an
+`opencode.ai/console/wrk_…` link is the example to avoid). An existing profile
+keeps its own shortcut list.
+
+The workstation profile sets the transparent PNG and the four non-sensitive
+shortcuts (YouTube, GitHub, Wattpad, Spotify); the live opencode console
+shortcut is deliberately not copied because its URL carries a `wrk_` token.
+`initialPrefs` also seeds the live profile's Gmail `mailto` handler and light
+colour theme (`user_color_theme_id`); the Stylix `BrowserThemeColor` policy may
+take precedence over the latter.
 
 ## Appearance (UI-only) and extensions
 
