@@ -3247,3 +3247,11 @@ Symptom (2026-12-11, desktop): after setting a Customize Chrome wallpaper on Hel
 Nixified as `my.programs.helium.theme.enable` (`modules/home/helium/theme.nix`): the module generates a solid 2x2 PNG in the resolved palette's `background` role with a stdlib-only `python3` script (`assets/solid-png.py`) and copies it to `Default/background.jpg` on every activation, so the wallpaper follows `my.theming.scheme` instead of a checked-in image.
 
 
+
+**Helium's one-shot profile seed leaves any profile created before the seeding commit unconfigured — migrate it by hand, the guard must stay (2026-12-11, laptop)**
+
+Symptom (2026-12-11, laptop): after the seeding module was activated, `helium://settings` still showed the default profile name ("Your Helium"), the default layout, no mailto handler and no new-tab shortcuts, and `~/.config/net.imput.helium/Default/Preferences` had none of `helium.browser`, `custom_handlers`, `custom_links`, `browser.theme` or `ntp.custom_background_local_to_device` — while `/etc/chromium/policies/{managed,recommended}/helium.json` was correct and `Default/background.jpg` existed.
+
+Cause: the seed is guarded by `[ ! -e "$profile/Default/Preferences" ]` (`modules/home/helium/config.nix:65`), i.e. first run only, because Chromium owns the file afterwards (`GOTCHAS.md:3143`). The laptop profile was created 2026-12-09, before the seed commits landed on 2026-12-11, so every activation skipped it — by design, not a bug in the guard.
+
+Fix (one-time, non-destructive; do not put this in the activation script): quit Helium fully, back up `Default/Preferences`, deep-merge the active generation's seed over it with `jq -s '.[0] * .[1]' Preferences /nix/store/…-helium-initial-preferences.json`, write it back with mode 0600, then start Helium. On this profile `Default/Secure Preferences` had no tracked MACs (`protection.macs` empty), so the merged keys survived startup — verify with `jq .profile.name …` after the browser has been up a few seconds. Wiping the profile would also work but loses cookies/history, so merge first.
