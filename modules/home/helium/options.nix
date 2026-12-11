@@ -99,11 +99,42 @@ in
         {file}`Default/Preferences` does not exist yet — a fresh user, or a
         wiped {option}`my.programs.helium.profileDir`. Chromium owns the file
         afterwards: editing this option later does not change a live profile,
-        and the browser overwrites its in-memory values on exit.
+        and the browser overwrites its in-memory values on exit. Set
+        {option}`my.programs.helium.applyToExistingProfile` to re-assert these
+        values on every activation instead.
 
         Keys are Chromium pref paths. Read the current values out of a live
         profile with
         `jq .helium.browser ~/.config/net.imput.helium/Default/Preferences`.
+      '';
+    };
+
+    applyToExistingProfile = mkOption {
+      type = types.bool;
+      default = false;
+      description = ''
+        Treat the configured prefs as the authority for an **existing** profile:
+        on every activation, merge `initialPrefs` plus the new-tab prefs into
+        `Default/Preferences` (deep merge, config wins).
+
+        * Keys the config does not own — window placement, content settings,
+          onboarding state, download directories, … — are preserved.
+        * Profile identity is applied to `Local State.profile.info_cache`, which
+          is authoritative once a profile exists (`profile.name` /
+          `profile.avatar_index` in Preferences are only the first-run defaults),
+          so a rename or avatar change made in the browser is reverted too.
+        * New-tab shortcuts are unioned by URL: the configured entries are
+          enforced, and extra shortcuts you added in the browser survive. That
+          keeps a shortcut whose URL the repo must not carry (a token-bearing
+          link) usable.
+        * The merge is skipped with a warning while Helium is running, because
+          Chromium keeps the file in memory and overwrites it on exit. Close
+          Helium and re-run the activation to apply.
+        * `initialBookmarks` stays a fresh-profile seed: editable bookmarks are
+          user data and are never replaced.
+
+        Off by default, so enabling `my.programs.helium` never rewrites an
+        existing browser profile unless the host asks for it.
       '';
     };
 

@@ -5,7 +5,7 @@ let
   cfg = config.my.profiles.workstation;
   # Get preferences from flake config for defaults
   prefs = flake.config.preferences or { };
-  inherit (flake.config.me) fullname username;
+  inherit (flake.config.me) username;
 
   # Repo packages (`packages/`) are perSystem outputs, not nixpkgs attributes.
   selfPkgs = flake.inputs.self.packages.${pkgs.stdenv.hostPlatform.system};
@@ -101,17 +101,24 @@ in
         # profile); without one Helium falls back to its built-in basic store,
         # so the flag is inert but harmless on the Hyprland hosts.
         flags = lib.mkDefault [ "--password-store=gnome-libsecret" ];
-        # Manual UI choices from the live desktop profile. Seeded into a
-        # profile that has no `Default/Preferences` yet; Chromium owns the file
-        # afterwards, so this documents intent and fixes fresh profiles only.
+        # Manual UI choices from the live desktop profile. The profile seed
+        # writes them on a fresh profile; `applyToExistingProfile` re-asserts
+        # them (config wins) on every activation while Helium is closed, so a
+        # live tweak is temporary until it is declared here.
+        applyToExistingProfile = lib.mkDefault true;
         initialPrefs = lib.mkDefault {
-          # Avatar-menu profile display name. `me.fullname` is the flake's UI
-          # name; the Unix username would read as "seanc" here.
-          profile.name = fullname;
+          # Avatar-menu identity as set in the live profile (a profile that
+          # already exists keeps its own name/avatar — Chromium owns them).
+          profile = {
+            name = "Seanc - Main";
+            avatar_index = 34;
+          };
           helium.browser = {
             layout = 3; # 0 classic / 1 compact / 2 vertical / 3 dynamic
             centered_location_bar = true;
             minimal_location_bar = true;
+            zen_mode = false;
+            zen_mode_top_chrome_pinned = false;
           };
           # Gmail as the mailto handler, captured from the live profile.
           custom_handlers = {
@@ -148,6 +155,7 @@ in
           { title = "Nixos-config"; url = "https://github.com/Cairnstew/nixos-config"; }
           { title = "Wattpad"; url = "https://www.wattpad.com/home"; }
           { title = "Spotify"; url = "https://open.spotify.com/"; }
+          { title = "Kick - XQC"; url = "https://kick.com/xqc"; }
         ];
         # Spotify Web / Netflix need the Widevine CDM, which Helium does not
         # ship. The module links the unfree package into the profile and writes

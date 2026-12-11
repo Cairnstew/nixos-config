@@ -3150,7 +3150,7 @@ Cause/finding, verified against Helium 0.22.7.1 (Chromium 158) by driving the **
 - Chromium does **not** verify the `Bookmarks` file `checksum` on read: a file with an all-zero checksum and hand-invented `guid`s loaded fine and was rewritten on exit. No checksum implementation is needed to generate the file.
 - `--load-extension=<dir>` still works in Helium (the unpacked extension's service worker appears in `/json/list`), so a per-user unpacked extension can ride `my.programs.helium.flags` — but the extension ID is the first 32 hex chars of `sha256(<path>)` mapped to `a-p`, so pass a **stable symlink** path, never a `/nix/store` path, or the ID changes on every rebuild.
 
-Fix: `modules/nixos/helium/bookmarks.nix` renders both bookmark shapes (imported by both helium modules so the option types cannot drift); the system module adds `bookmarks`/`bookmarksFolder` to the managed policy file, the home module seeds the two profile files once, guarded by `[ ! -e … ]`. Never write those profile files on every activation — Chromium owns them after first run and will clobber or lose the write.
+Fix: `modules/nixos/helium/bookmarks.nix` renders both bookmark shapes (imported by both helium modules so the option types cannot drift); the system module adds `bookmarks`/`bookmarksFolder` to the managed policy file, the home module seeds the two profile files once, guarded by `[ ! -e … ]`. Never write those profile files blindly on every activation — Chromium owns them after first run and will clobber or lose the write. The guarded exception is `my.programs.helium.applyToExistingProfile`: it merges prefs into an existing profile on every activation **only while Helium is closed**, and leaves editable bookmarks alone.
 
 ---
 
@@ -3255,3 +3255,15 @@ Symptom (2026-12-11, laptop): after the seeding module was activated, `helium://
 Cause: the seed is guarded by `[ ! -e "$profile/Default/Preferences" ]` (`modules/home/helium/config.nix:65`), i.e. first run only, because Chromium owns the file afterwards (`GOTCHAS.md:3143`). The laptop profile was created 2026-12-09, before the seed commits landed on 2026-12-11, so every activation skipped it — by design, not a bug in the guard.
 
 Fix (one-time, non-destructive; do not put this in the activation script): quit Helium fully, back up `Default/Preferences`, deep-merge the active generation's seed over it with `jq -s '.[0] * .[1]' Preferences /nix/store/…-helium-initial-preferences.json`, write it back with mode 0600, then start Helium. On this profile `Default/Secure Preferences` had no tracked MACs (`protection.macs` empty), so the merged keys survived startup — verify with `jq .profile.name …` after the browser has been up a few seconds. Wiping the profile would also work but loses cookies/history, so merge first.
+
+Nixified as `my.programs.helium.applyToExistingProfile` (`modules/home/helium/config.nix`), opt-in and enabled by the workstation profile: each activation deep-merges the seed into an existing `Default/Preferences` (config wins, keys the config does not own are preserved, new-tab shortcuts union by URL) and is skipped with a journal warning while Helium runs. Editable `Default/Bookmarks` stays first-run-only.
+
+---
+
+**Helium/Chromium keeps an existing profile's name and avatar in `Local State`, so seeding `profile.name`/`profile.avatar_index` into `Default/Preferences` does nothing to it (2026-12-11, desktop)**
+
+Symptom: `my.programs.helium.initialPrefs.profile.name` / `profile.avatar_index` were declared and the seed wrote them, yet the live profile kept `Seanc - Main` and avatar 34 in `Local State.profile.info_cache.Default` — and a rename in the avatar menu never appeared in `Default/Preferences.profile.name`.
+
+Cause (verified by copying a live profile, setting `Local State` `info_cache.Default.name = "LOCALSTATE-NAME"` + `avatar_icon = chrome://theme/IDR_PROFILE_AVATAR_7` and `Default/Preferences.profile.name = "PREFS-NAME"`, then launching Helium 0.22.7.1 headless and reading both files back): after exit `Local State` still held `LOCALSTATE-NAME` and Preferences still held `PREFS-NAME` untouched. `profile.*` in Preferences is only the first-run default; ProfileAttributesStorage owns `Local State.profile.info_cache.<profile>.{name,avatar_icon}` once the profile exists.
+
+Fix: to manage identity on an existing profile, merge those two `Local State` keys (avatar as `chrome://theme/IDR_PROFILE_AVATAR_<index>`, clear `is_using_default_name` / `is_using_default_avatar`) as well as the Preferences seed — `my.programs.helium.applyToExistingProfile` does both, only while Helium is closed, because Chromium rewrites both files on exit.

@@ -280,6 +280,7 @@ day-to-day use — each module's `options.nix` remains the exhaustive source.
 | `my.programs.helium.profileDir` | str | `''${config.xdg.configHome}/net.imput.helium` | Profile dir the per-user seeds write into |
 | `my.programs.helium.initialPrefs` | attrs | `{}` | Chromium prefs seeded into `Default/Preferences` — fresh profile only |
 | `my.programs.helium.initialBookmarks` | list of {name,url,children} | `[]` | Editable bookmarks seeded into the bar — fresh profile only |
+| `my.programs.helium.applyToExistingProfile` | bool | `false` | Merge the prefs into an existing profile on every activation (config wins; skipped while Helium runs; shortcuts union by URL) |
 | `my.programs.helium.theme.enable` | bool | `true` | Generate the new-tab wallpaper from the resolved palette's background role |
 | `my.programs.helium.theme.overrides` | attrs | `{}` | Per-app colour overrides used to derive the wallpaper colour |
 | `my.programs.helium.newTabShortcuts` | list of {title,url} | `[]` | New-tab shortcuts seeded into a fresh profile |

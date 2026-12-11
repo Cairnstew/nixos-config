@@ -57,18 +57,110 @@ let
     builtins.toJSON (bookmarksLib.toProfileJson cfg.initialBookmarks)
   );
 
+  # Deep merge, config wins (`*`), then union the new-tab shortcut list so a
+  # shortcut added in the browser (which the config cannot name, e.g. a
+  # token-bearing URL) survives while the configured entries are enforced.
+  mergePrefs = pkgs.writeText "helium-merge-preferences.jq" ''
+    . as $live
+    | $seed[0] as $seed
+    | ($live * $seed)
+    | if ($seed.custom_links.list? | type) == "array"
+      then .custom_links.list =
+        ($seed.custom_links.list
+         + ($live.custom_links.list? // []
+            | map(select(.url as $u | $seed.custom_links.list | all(.url != $u)))))
+      else . end
+  '';
+
+  # Once a profile exists, Chromium keeps the display name and avatar in
+  # `Local State.profile.info_cache.Default`; `profile.name`/`profile.avatar_index`
+  # in Preferences are only the first-run defaults. Apply both so the config can
+  # actually rename an existing profile.
+  identity =
+    let
+      profilePrefs = lib.attrByPath [ "profile" ] { } cfg.initialPrefs;
+    in
+    (lib.optionalAttrs (lib.isAttrs profilePrefs && profilePrefs ? name) {
+      name = profilePrefs.name;
+    })
+    // (
+      lib.optionalAttrs (lib.isAttrs profilePrefs && profilePrefs ? avatar_index) {
+        avatar_icon = "chrome://theme/IDR_PROFILE_AVATAR_${toString profilePrefs.avatar_index}";
+      }
+    );
+
+  mergeLocalState = pkgs.writeText "helium-merge-local-state.jq" ''
+    $identity as $id
+    | (if $id | has("name")
+       then .profile.info_cache.Default.name = $id.name
+            | .profile.info_cache.Default.is_using_default_name = false
+       else . end)
+    | (if $id | has("avatar_icon")
+       then .profile.info_cache.Default.avatar_icon = $id.avatar_icon
+            | .profile.info_cache.Default.is_using_default_avatar = false
+       else . end)
+  '';
+
+  writeFreshPrefs = ''
+    $DRY_RUN_CMD mkdir -p "$profile/Default"
+    $DRY_RUN_CMD chmod 0700 "$profile" "$profile/Default"
+    $DRY_RUN_CMD cp ${prefsFile} "$profile/Default/Preferences"
+    $DRY_RUN_CMD chmod 0600 "$profile/Default/Preferences"
+  '';
+
+  # Chromium owns `Default/Preferences` once the profile exists. With
+  # `applyToExistingProfile` the config re-asserts its keys on every activation
+  # (keys it does not own are left alone), but only while Helium is not running:
+  # it keeps the file in memory and overwrites it on exit.
+  writePrefs =
+    if !cfg.applyToExistingProfile then
+      ''
+        if [ ! -e "$profile/Default/Preferences" ]; then
+          ${writeFreshPrefs}
+        fi
+      ''
+    else
+      ''
+        if [ ! -e "$profile/Default/Preferences" ]; then
+          ${writeFreshPrefs}
+        elif ${pkgs.procps}/bin/pgrep -x helium >/dev/null 2>&1; then
+          echo "helium: profile prefs not applied while Helium is running; close it and re-run the activation" >&2
+        else
+          tmp="$profile/Default/Preferences.hm-new"
+          if ${pkgs.jq}/bin/jq --slurpfile seed ${prefsFile} -f ${mergePrefs} \
+              "$profile/Default/Preferences" > "$tmp" && [ -s "$tmp" ]
+          then
+            $DRY_RUN_CMD chmod 0600 "$tmp"
+            $DRY_RUN_CMD mv "$tmp" "$profile/Default/Preferences"
+          else
+            rm -f "$tmp"
+            echo "helium: could not merge profile prefs; the profile was left untouched" >&2
+          fi
+          rm -f "$tmp"
+          ${lib.optionalString (identity != { }) ''
+            if [ -e "$profile/Local State" ]; then
+              lsTmp="$profile/Local State.hm-new"
+              if ${pkgs.jq}/bin/jq --argjson identity ${
+                lib.escapeShellArg (builtins.toJSON identity)
+              } -f ${mergeLocalState} "$profile/Local State" > "$lsTmp" && [ -s "$lsTmp" ]
+              then
+                $DRY_RUN_CMD chmod 0600 "$lsTmp"
+                $DRY_RUN_CMD mv "$lsTmp" "$profile/Local State"
+              else
+                rm -f "$lsTmp"
+                echo "helium: could not update the profile identity in Local State" >&2
+              fi
+              rm -f "$lsTmp"
+            fi
+          ''}
+        fi
+      '';
+
   seedScript =
     ''
       profile=${lib.escapeShellArg cfg.profileDir}
     ''
-    + lib.optionalString seedPrefs ''
-      if [ ! -e "$profile/Default/Preferences" ]; then
-        $DRY_RUN_CMD mkdir -p "$profile/Default"
-        $DRY_RUN_CMD chmod 0700 "$profile" "$profile/Default"
-        $DRY_RUN_CMD cp ${prefsFile} "$profile/Default/Preferences"
-        $DRY_RUN_CMD chmod 0600 "$profile/Default/Preferences"
-      fi
-    ''
+    + lib.optionalString seedPrefs writePrefs
     + lib.optionalString seedBookmarks ''
       if [ ! -e "$profile/Default/Bookmarks" ]; then
         $DRY_RUN_CMD mkdir -p "$profile/Default"

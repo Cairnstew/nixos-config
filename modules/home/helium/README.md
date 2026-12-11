@@ -9,7 +9,7 @@ Two modules, by necessity:
 
 | Layer | Module | Owns |
 |---|---|---|
-| User | `modules/home/helium` | `enable`, `package`, `flags`, `defaultBrowser`, `profileDir`, `initialPrefs`, `initialBookmarks`, `newTabShortcuts`, `theme`, `widevine` |
+| User | `modules/home/helium` | `enable`, `package`, `flags`, `defaultBrowser`, `profileDir`, `initialPrefs`, `initialBookmarks`, `applyToExistingProfile`, `newTabShortcuts`, `theme`, `widevine` |
 | System | `modules/nixos/helium` | `policies`, `recommendedPolicies`, `extensions`, `homepage`, `defaultSearch`, `bookmarksBar`, `bookmarks`, `bookmarksFolder` |
 
 ## Options (home)
@@ -21,8 +21,9 @@ Two modules, by necessity:
 | `my.programs.helium.flags` | `[]` | Flags baked into the wrapper |
 | `my.programs.helium.defaultBrowser` | `false` | Handle `http(s)`/HTML (mkForce over `my.system.userDefaults`) |
 | `my.programs.helium.profileDir` | `${config.xdg.configHome}/net.imput.helium` | User-data directory the seeds write into |
-| `my.programs.helium.initialPrefs` | `{}` | Chromium prefs seeded into `Default/Preferences` (fresh profile only) |
+| `my.programs.helium.initialPrefs` | `{}` | Chromium prefs written to `Default/Preferences` (fresh profile; re-asserted when `applyToExistingProfile`) |
 | `my.programs.helium.initialBookmarks` | `[]` | Bookmarks seeded into the bookmarks bar (fresh profile only) |
+| `my.programs.helium.applyToExistingProfile` | `false` | Merge the prefs into an existing profile on every activation (config wins, skipped while Helium runs) |
 | `my.programs.helium.newTabShortcuts` | `[]` | New-tab shortcuts seeded into a fresh profile |
 | `my.programs.helium.theme.enable` | `true` | Generate the new-tab wallpaper from the system palette |
 | `my.programs.helium.theme.overrides` | `{}` | Per-app colour overrides (roles/slots) for the wallpaper |
@@ -61,17 +62,23 @@ A host only needs its own `my.programs.helium` entry to override those.
 
 Helium reads **no** user-level policy file and does **not** read
 `/etc/chromium/initial_preferences`, so a NixOS module cannot reach Helium's own
-settings. The only per-user channel is the profile directory itself, and this
-module uses it exactly once:
+settings. The only per-user channel is the profile directory itself:
 
 ```nix
 my.programs.helium = {
+  # false (default): write the prefs only into a fresh profile.
+  # true: re-assert them on every activation, config wins — a live tweak is
+  # temporary until it is declared here (skipped while Helium runs).
+  applyToExistingProfile = true;
   initialPrefs = {
-    profile.name = "Sean Cairns";  # avatar-menu profile display name
+    profile = {
+      name = "Seanc - Main";   # avatar-menu name
+      avatar_index = 34;       # avatar picker index
+    };
     helium.browser = {
-      layout = 1;                  # 0 classic / 1 compact / 2 vertical / 3 dynamic
-      zen_mode = true;
-      centered_location_bar = false;
+      layout = 3;              # 0 classic / 1 compact / 2 vertical / 3 dynamic
+      zen_mode = false;
+      centered_location_bar = true;
       minimal_location_bar = true;
     };
     bookmark_bar.show_on_all_tabs = true;
@@ -84,15 +91,27 @@ my.programs.helium = {
 
 - `profile.name` seeds the profile display name shown in the avatar menu; it is
   adopted into `Local State.profile.info_cache` on first run (verified against
-  Helium 0.22.7.1). The workstation profile sets it to `flake.config.me.fullname`.
-- The activation script writes `Default/Preferences` and/or
-  `Default/Bookmarks` **only when the file does not exist** (a fresh user, or a
-  wiped `profileDir`). Chromium owns both files afterwards: editing these
-  options later does not change a live profile, and the browser overwrites its
-  in-memory values when it exits.
-- To re-seed, move the profile aside (`mv ~/.config/net.imput.helium{,.bak}`)
-  and re-run `home-manager switch` — everything else in the profile goes with
-  it.
+  Helium 0.22.7.1). `profile.avatar_index` seeds the avatar. The workstation
+  profile seeds the live profile's values: name `Seanc - Main` and avatar `34`.
+- With `applyToExistingProfile = false` (default), the activation script writes
+  `Default/Preferences` and/or `Default/Bookmarks` **only when the file does not
+  exist** (a fresh user, or a wiped `profileDir`). Chromium owns both files
+  afterwards, and overwrites its in-memory values when it exits.
+- With `applyToExistingProfile = true`, each activation deep-merges the
+  configured prefs into an existing `Default/Preferences` (config wins). Keys
+  the config does not own — window placement, content settings, onboarding
+  state, download directory — are preserved. Profile name/avatar are also
+  written to `Local State.profile.info_cache`, the authoritative copy once a
+  profile exists, so a live rename or avatar change is reverted. New-tab
+  shortcuts are unioned by URL, so configured entries are enforced and live
+  additions survive (that is how a token-bearing shortcut stays usable without
+  being committed).
+- The merge only runs while Helium is **closed**: Chromium keeps the file in
+  memory and writes it back on exit. The activation prints a warning and skips
+  otherwise. `initialBookmarks` is never merged into an existing profile —
+  editable bookmarks are user data.
+- To start clean instead, move the profile aside
+  (`mv ~/.config/net.imput.helium{,.bak}`) and re-run `home-manager switch`.
 - Read the current values out of a live profile with
   `jq .helium.browser ~/.config/net.imput.helium/Default/Preferences`, then copy
   the ones worth keeping into `initialPrefs`.
@@ -147,12 +166,15 @@ wallpaper to the user (Customize Chrome then owns it again).
 `newTabShortcuts` seeds `custom_links.list` together with
 `ntp.custom_links_visible` and `ntp.shortcuts_auto_removal_disabled` into a fresh
 profile. These are personal data: never put a token-bearing URL in the repo (an
-`opencode.ai/console/wrk_…` link is the example to avoid). An existing profile
-keeps its own shortcut list.
+`opencode.ai/console/wrk_…` link is the example to avoid). With
+`applyToExistingProfile` the configured entries are enforced on an existing
+profile and live additions are unioned by URL, so a token-bearing shortcut you
+added in the browser keeps working without being committed. Otherwise an
+existing profile keeps its own shortcut list.
 
-The workstation profile sets the four non-sensitive shortcuts (YouTube, GitHub,
-Wattpad, Spotify); the live opencode console shortcut is deliberately not copied
-because its URL carries a `wrk_` token. `initialPrefs` also seeds the live
+The workstation profile sets the five non-sensitive shortcuts (YouTube, GitHub,
+Wattpad, Spotify, Kick); the live opencode console shortcut is deliberately not
+copied because its URL carries a `wrk_` token. `initialPrefs` also seeds the live
 profile's Gmail `mailto` handler and light colour theme
 (`user_color_theme_id`); the Stylix `BrowserThemeColor` policy may take
 precedence over the latter.
