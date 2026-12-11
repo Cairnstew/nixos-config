@@ -70,6 +70,7 @@ They are stored in `$XDG_CONFIG_HOME/opencode/skills/<name>/SKILL.md`.
 | `secrets-management` | Managing agenix-encrypted secrets |
 | `testing-patterns` | Writing and running tests |
 | `windows-integration` | Windows dual-boot, DSC, unattended installs via Ventoy |
+| `helium-browser` | Inspecting/driving the live Helium browser over CDP (chrome-devtools MCP) |
 
 ### Adding New Skills
 

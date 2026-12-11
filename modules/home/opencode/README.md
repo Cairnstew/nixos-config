@@ -397,6 +397,7 @@ This module includes pre-configured skills for common tasks:
 | `secrets-management` | Managing agenix-encrypted secrets |
 | `testing-patterns` | Writing and running tests |
 | `windows-integration` | Windows dual-boot, DSC, unattended installs via Ventoy |
+| `helium-browser` | Inspecting/driving the live Helium browser over CDP (chrome-devtools MCP) |
 
 ## Usage Example
 
